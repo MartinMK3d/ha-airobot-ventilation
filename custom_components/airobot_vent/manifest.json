@@ -14,5 +14,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MartinMK3d/ha-airobot-ventilation/issues",
   "requirements": [],
-  "version": "0.6.0"
+  "version": "0.6.1"
 }
