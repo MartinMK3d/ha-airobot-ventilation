@@ -1,12 +1,18 @@
 {
   "domain": "airobot_vent",
   "name": "Airobot Ventilation (Modbus TCP)",
-  "codeowners": ["@MartinMK3d"],
+  "codeowners": [
+    "@MartinMK3d"
+  ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
   "documentation": "https://github.com/MartinMK3d/ha-airobot-ventilation",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MartinMK3d/ha-airobot-ventilation/issues",
   "requirements": [],
-  "version": "0.5.2"
+  "version": "0.6.0"
 }

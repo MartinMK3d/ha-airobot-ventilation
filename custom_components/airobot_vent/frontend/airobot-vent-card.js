@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.5.4";
+const CARD_VERSION = "0.6.0";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -919,7 +919,10 @@ Object.assign(AirobotVentCard.prototype, {
   },
 });
 
-customElements.define("airobot-vent-card", AirobotVentCard);
-window.customCards = window.customCards || [];
-window.customCards.push({ type: "airobot-vent-card", name: "Airobot ventilation", description: "Schematic + controls for Airobot ventilation unit", preview: true });
+// The integration loads this file itself; an old dashboard resource may load it a second time.
+if (!customElements.get("airobot-vent-card")) {
+  customElements.define("airobot-vent-card", AirobotVentCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: "airobot-vent-card", name: "Airobot ventilation", description: "Schematic + controls for Airobot ventilation unit", preview: true });
+}
 console.info(`%c AIROBOT-VENT-CARD %c v${CARD_VERSION} `, "background:#0ea5e9;color:#fff;border-radius:3px 0 0 3px", "background:#334155;color:#fff;border-radius:0 3px 3px 0");

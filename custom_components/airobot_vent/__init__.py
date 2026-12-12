@@ -1,11 +1,18 @@
 """Airobot ventilation unit integration (Modbus TCP)."""
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
-from .const import CONF_UNIT_ID
+from .const import CONF_UNIT_ID, DOMAIN
 from .coordinator import AirobotCoordinator
 from .modbus import AirobotModbusClient
 
@@ -15,6 +22,26 @@ PLATFORMS = [
 ]
 
 type AirobotConfigEntry = ConfigEntry[AirobotCoordinator]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+CARD_URL = f"/{DOMAIN}/airobot-vent-card.js"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the dashboard card and load it on every dashboard.
+
+    The card ships with the integration, so it updates together with it and
+    users do not have to copy the file or add a dashboard resource.
+    """
+    path = Path(__file__).parent / "frontend" / "airobot-vent-card.js"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(path), False)]
+    )
+    version = (await async_get_integration(hass, DOMAIN)).version
+    # The version in the URL makes browsers fetch the new card after an update.
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: AirobotConfigEntry) -> bool:
