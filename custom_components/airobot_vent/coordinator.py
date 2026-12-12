@@ -1,0 +1,146 @@
+"""Data coordinator for Airobot."""
+from __future__ import annotations
+
+from datetime import timedelta
+import logging
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import (
+    CO_COUNT, CO_START, DEFAULT_SCAN_INTERVAL, DOMAIN, ERROR_FLAGS,
+    HR_COUNT, HR_START, IR_COUNT, IR_START, MODES,
+)
+from .modbus import AirobotModbusClient, AirobotModbusError
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _s16(v: int) -> int:
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def _temp(v: int) -> float | None:
+    if v in (0x7FFF, 0x8000, 0xFFFF):
+        return None
+    return round(_s16(v) / 10, 1)
+
+
+def _rh(v: int) -> float | None:
+    if v in (0x7FFF, 0xFFFF) or v > 1000:
+        return None
+    return round(v / 10, 1)
+
+
+def _u16(v: int) -> int | None:
+    return None if v == 0xFFFF else v
+
+
+def _u32(regs: list[int], i: int) -> int:
+    # word order verified: low word first
+    return regs[i] | (regs[i + 1] << 16)
+
+
+def parse(ir: list[int], hr: list[int], co: list[int]) -> dict[str, Any]:
+    r = lambda a: ir[a - IR_START]  # noqa: E731
+    h = lambda a: hr[a - HR_START]  # noqa: E731
+    c = lambda a: bool(co[a - CO_START])  # noqa: E731
+
+    errors = _u32(ir, 1026 - IR_START)
+    pm25 = _u32(ir, 1031 - IR_START)
+    filter_interval = h(2017)
+    filter_elapsed = h(2018)
+    return {
+        "firmware": r(1000),
+        "extract_temp": _temp(r(1001)),
+        "supply_temp": _temp(r(1002)),
+        "outside_temp": _temp(r(1003)),
+        "exhaust_temp": _temp(r(1004)),
+        "extra_temp": _temp(r(1005)),
+        "extract_humidity": _rh(r(1006)),
+        "supply_humidity": _rh(r(1007)),
+        "outside_humidity": _rh(r(1008)),
+        "exhaust_humidity": _rh(r(1009)),
+        "extra_humidity": _rh(r(1010)),
+        "co2": _u16(r(1011)),
+        "supply_fan_level": r(1014),
+        "extract_fan_level": r(1015),
+        "supply_fan_rpm": r(1016),
+        "extract_fan_rpm": r(1017),
+        "work_time_h": round(_u32(ir, 1018 - IR_START) / 3_600_000, 1),
+        "preheater_time_h": round(_u32(ir, 1020 - IR_START) / 3_600_000, 1),
+        "error_code": errors,
+        "errors": [name for bit, name in ERROR_FLAGS.items() if errors & bit],
+        "server_connected": bool(r(1028)),
+        "voc": _u16(r(1029)),
+        "pm25": None if pm25 == 0xFFFFFFFF else pm25,
+        "heat_recovery_efficiency": r(1034),
+        "mode_raw": h(2000),
+        "mode": MODES.get(h(2000), str(h(2000))),
+        "target_humidity": round(h(2003) / 10, 1),
+        "target_co2": h(2004),
+        "manual_fan_level": h(2005),
+        "fireplace_fan_level": h(2007),
+        "settings_flags": h(2009),
+        "boost_timeout": h(2010),
+        "fireplace_timeout": h(2012),
+        "ui_flags": h(2014),
+        "ui_flags1": h(2015),
+        "filter_interval_h": filter_interval,
+        "filter_elapsed_h": filter_elapsed,
+        "filter_remaining_h": filter_interval - filter_elapsed,
+        "auto_min_fan_level": h(2025),
+        "auto_max_fan_level": h(2023),
+        "bypass_min_fan_level": h(2021),
+        "humidity_min_fan_level": h(2022),
+        "summer_bypass_auto": c(4003),
+        "smart_preheat": c(4025),
+        "humidity_boost": c(4027),
+        "presence_detection": c(4034),
+        "power_on": c(4000),
+        "boost_on": c(4004),
+        "fireplace_on": c(4005),
+        "filter_alert": c(4020),
+        "modbus_tcp_on": c(4036),
+    }
+
+
+class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    def __init__(self, hass: HomeAssistant, client: AirobotModbusClient) -> None:
+        super().__init__(
+            hass, _LOGGER, name=DOMAIN,
+            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
+        )
+        self.client = client
+
+    async def async_write_register(self, address: int, value: int, key: str | None = None, local=None) -> None:
+        try:
+            await self.client.write_register(address, value)
+        except AirobotModbusError as err:
+            raise HomeAssistantError(f"Airobot write failed: {err}") from err
+        if key is not None and self.data is not None:
+            self.async_set_updated_data({**self.data, key: local if local is not None else value})
+        await self.async_request_refresh()
+
+    async def async_write_coil(self, address: int, on: bool, key: str | None = None) -> None:
+        try:
+            await self.client.write_coil(address, on)
+        except AirobotModbusError as err:
+            raise HomeAssistantError(f"Airobot write failed: {err}") from err
+        if key is not None and self.data is not None:
+            self.async_set_updated_data({**self.data, key: on})
+        await self.async_request_refresh()
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        last_err: Exception | None = None
+        for _ in range(2):
+            try:
+                ir, hr, co = await self.client.read_blocks(
+                    (IR_START, IR_COUNT), (HR_START, HR_COUNT), (CO_START, CO_COUNT)
+                )
+                return parse(ir, hr, co)
+            except AirobotModbusError as err:
+                last_err = err
+        raise UpdateFailed(f"Airobot read failed: {last_err}")

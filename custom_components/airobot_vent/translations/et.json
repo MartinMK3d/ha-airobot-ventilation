@@ -1,0 +1,179 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Airobot",
+        "data": {
+          "host": "Aadress",
+          "port": "Port",
+          "unit_id": "Modbus unit ID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Ühendus ebaõnnestus (kas mõni teine Modbus klient on ühendatud?)"
+    },
+    "abort": {
+      "already_configured": "Juba seadistatud"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outside_temp": {
+        "name": "Välisõhu temperatuur"
+      },
+      "supply_temp": {
+        "name": "Sissepuhke temperatuur"
+      },
+      "extract_temp": {
+        "name": "Väljatõmbe temperatuur"
+      },
+      "exhaust_temp": {
+        "name": "Väljaviske temperatuur"
+      },
+      "extra_temp": {
+        "name": "Lisaanduri temperatuur"
+      },
+      "outside_humidity": {
+        "name": "Välisõhu niiskus"
+      },
+      "supply_humidity": {
+        "name": "Sissepuhke niiskus"
+      },
+      "extract_humidity": {
+        "name": "Väljatõmbe niiskus"
+      },
+      "exhaust_humidity": {
+        "name": "Väljaviske niiskus"
+      },
+      "extra_humidity": {
+        "name": "Lisaanduri niiskus"
+      },
+      "co2": {
+        "name": "CO2"
+      },
+      "voc": {
+        "name": "VOC indeks"
+      },
+      "pm25": {
+        "name": "PM2.5"
+      },
+      "heat_recovery_efficiency": {
+        "name": "Soojustagastuse kasutegur"
+      },
+      "supply_fan_level": {
+        "name": "Sissepuhke ventilaatori tase"
+      },
+      "extract_fan_level": {
+        "name": "Väljatõmbe ventilaatori tase"
+      },
+      "supply_fan_rpm": {
+        "name": "Sissepuhke ventilaatori kiirus"
+      },
+      "extract_fan_rpm": {
+        "name": "Väljatõmbe ventilaatori kiirus"
+      },
+      "filter_remaining_h": {
+        "name": "Filtri vahetuseni"
+      },
+      "filter_elapsed_h": {
+        "name": "Filtri tööaeg"
+      },
+      "work_time_h": {
+        "name": "Tööaeg"
+      },
+      "preheater_time_h": {
+        "name": "Eelsoojendi tööaeg"
+      },
+      "error_code": {
+        "name": "Veakood"
+      },
+      "firmware": {
+        "name": "Püsivara"
+      }
+    },
+    "binary_sensor": {
+      "filter_alert": {
+        "name": "Filtri vahetus"
+      },
+      "problem": {
+        "name": "Rike"
+      },
+      "server_connected": {
+        "name": "Pilveühendus"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Režiim",
+        "state": {
+          "auto": "Automaatne",
+          "manual": "Käsitsi"
+        }
+      }
+    },
+    "number": {
+      "manual_fan_level": {
+        "name": "Käsirežiimi tase"
+      },
+      "target_humidity": {
+        "name": "Niiskuse sihtväärtus"
+      },
+      "target_co2": {
+        "name": "CO2 sihtväärtus"
+      },
+      "fireplace_fan_level": {
+        "name": "Kaminarežiimi tase"
+      },
+      "boost_timeout": {
+        "name": "Boost-režiimi kestus"
+      },
+      "fireplace_timeout": {
+        "name": "Kaminarežiimi kestus"
+      },
+      "filter_interval_h": {
+        "name": "Filtri vahetusintervall"
+      },
+      "auto_min_fan_level": {
+        "name": "Auto minimaalne kiirus"
+      },
+      "auto_max_fan_level": {
+        "name": "Auto maksimaalne kiirus"
+      },
+      "bypass_min_fan_level": {
+        "name": "Möödaviik avatud – min kiirus"
+      },
+      "humidity_min_fan_level": {
+        "name": "Liigne niiskus – min kiirus"
+      }
+    },
+    "switch": {
+      "power_on": {
+        "name": "Ventilatsioon"
+      },
+      "boost_on": {
+        "name": "Boost"
+      },
+      "fireplace_on": {
+        "name": "Kaminarežiim"
+      },
+      "humidity_boost": {
+        "name": "Niiskuse võimendus"
+      },
+      "presence_detection": {
+        "name": "Nutikas kohalolu tuvastus"
+      },
+      "summer_bypass_auto": {
+        "name": "Suvine möödaviik automaatselt"
+      },
+      "smart_preheat": {
+        "name": "Nutikas eelküte (beeta)"
+      }
+    },
+    "button": {
+      "filter_reset": {
+        "name": "Nulli filtri taimer"
+      }
+    }
+  }
+}

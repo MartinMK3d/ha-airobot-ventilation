@@ -1,0 +1,83 @@
+# Airobot Ventilation for Home Assistant
+
+Local, cloud-free Home Assistant integration for **Airobot heat-recovery ventilation units** over **Modbus TCP**.
+
+> Not affiliated with Airobot. Home Assistant's built-in `airobot` integration is for the Airobot TE1 *thermostat*; this one is for the *ventilation units* and uses the domain `airobot_vent`, so both can run side by side.
+
+## Features
+
+- **Sensors:** outdoor, supply, extract and exhaust air temperature and humidity, CO₂, VOC (and PM2.5 if fitted), heat-recovery efficiency, fan levels and RPM, filter time, operating hours, error flags and cloud connection.
+- **Controls:** auto/manual mode, manual fan level, boost and fireplace (overpressure) mode, ventilation on/off, humidity and CO₂ targets, boost and fireplace durations, filter interval and filter timer reset.
+- **Automatic mode settings** (same as the Airobot app): minimum and maximum fan level, minimum level when the summer bypass is open or humidity is high, humidity boost, smart presence detection, automatic summer bypass and smart preheat (beta).
+- **No dependencies:** a small built-in asyncio Modbus TCP client.
+- **Dashboard card** (`custom:airobot-vent-card`): an animated schematic of the unit with all four air streams, plus the main controls. See [Dashboard card](#dashboard-card).
+- Translations: English, Estonian.
+
+## Requirements
+
+- Airobot ventilation unit with controller firmware **527 or newer**.
+- **Modbus TCP turned on** on the unit (it is off by default):
+  - VE1 controller (since 07.2022): *Menu → Settings → Other → Modbus TCP → ON*. The unit reboots and keeps its current IP address as a static one.
+  - Older VB2 controller: *MENU → SYSTEM → MODBUS*, set the IP address, press *Set Ip*, then turn Modbus ON.
+- The unit connected to your LAN by Ethernet.
+
+> ⚠️ **The unit accepts only one Modbus TCP client at a time.** A second client can connect, but the unit drops it on its first request. Stop any other Modbus client (Node-RED, the core `modbus` integration, scripts) before you add this integration. The integration opens a connection for each poll (every 30 s) and closes it straight away.
+
+## Installation
+
+### HACS (custom repository)
+
+1. HACS / Marketplace → ⋮ → **Custom repositories** → add `https://github.com/MartinMK3d/ha-airobot-ventilation`, category **Integration**.
+2. Install **Airobot Ventilation** and restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/airobot_vent` to `<config>/custom_components/` and restart Home Assistant.
+
+### Set up
+
+*Settings → Devices & services → Add integration → Airobot Ventilation*, then enter the unit's IP address (port `502` and unit ID `1` are the defaults).
+
+## Dashboard card
+
+1. Copy `www/airobot-vent-card.js` to `<config>/www/`.
+2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.2.0`, type *JavaScript module*. Raise `?v=` each time you replace the file.
+3. Add the card:
+
+```yaml
+type: custom:airobot-vent-card
+prefix: airobot          # entity ID prefix, default "airobot"
+language: en             # en / et, default: HA language
+entities:                # optional overrides
+  power_sensor: sensor.ventilation_plug_power      # e.g. a smart plug
+  cost_sensor: sensor.ventilation_cost_this_month  # monetary sensor
+```
+
+## Entities
+
+| Platform | Entities |
+|---|---|
+| sensor | outside / supply / extract / exhaust temperature and humidity, CO₂, VOC index, heat-recovery efficiency, supply / extract fan level and speed, filter time remaining / elapsed, operating time, preheater operating time, error code, firmware |
+| binary_sensor | filter replacement, fault, cloud connection |
+| select | mode (auto / manual) |
+| number | manual fan level, target humidity, target CO₂, fireplace fan level, boost duration, fireplace duration, filter interval, auto minimum / maximum fan level, bypass-open minimum level, high-humidity minimum level |
+| switch | ventilation, boost, fireplace mode, humidity boost, smart presence detection, summer bypass auto, smart preheat (beta) |
+| button | reset filter timer |
+
+## Modbus register map
+
+See [docs/registers.md](docs/registers.md). It covers the registers in Airobot's *Modbus basic* document and the automatic mode registers this project found and checked on firmware 527.
+
+`tools/airobot_probe.py` is a stand-alone, **read-only** script that needs only Python 3. Use it to check a unit before you install the integration:
+
+```bash
+python3 tools/airobot_probe.py 192.168.1.50
+```
+
+## Disclaimer
+
+The automatic mode registers are **not documented by Airobot**. They were found by changing settings in the Airobot app and watching which registers changed, then checked by writing the original values back. Airobot may change them in a later firmware. The integration writes only within the ranges the Airobot app allows. Use it at your own risk.
+
+## License
+
+[MIT](LICENSE)

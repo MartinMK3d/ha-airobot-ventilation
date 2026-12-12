@@ -1,0 +1,179 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Airobot",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus unit ID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect (is another Modbus client connected?)"
+    },
+    "abort": {
+      "already_configured": "Already configured"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outside_temp": {
+        "name": "Outside temperature"
+      },
+      "supply_temp": {
+        "name": "Supply temperature"
+      },
+      "extract_temp": {
+        "name": "Extract temperature"
+      },
+      "exhaust_temp": {
+        "name": "Exhaust temperature"
+      },
+      "extra_temp": {
+        "name": "Extra temperature"
+      },
+      "outside_humidity": {
+        "name": "Outside humidity"
+      },
+      "supply_humidity": {
+        "name": "Supply humidity"
+      },
+      "extract_humidity": {
+        "name": "Extract humidity"
+      },
+      "exhaust_humidity": {
+        "name": "Exhaust humidity"
+      },
+      "extra_humidity": {
+        "name": "Extra humidity"
+      },
+      "co2": {
+        "name": "CO2"
+      },
+      "voc": {
+        "name": "VOC index"
+      },
+      "pm25": {
+        "name": "PM2.5"
+      },
+      "heat_recovery_efficiency": {
+        "name": "Heat recovery efficiency"
+      },
+      "supply_fan_level": {
+        "name": "Supply fan level"
+      },
+      "extract_fan_level": {
+        "name": "Extract fan level"
+      },
+      "supply_fan_rpm": {
+        "name": "Supply fan speed"
+      },
+      "extract_fan_rpm": {
+        "name": "Extract fan speed"
+      },
+      "filter_remaining_h": {
+        "name": "Filter time remaining"
+      },
+      "filter_elapsed_h": {
+        "name": "Filter time elapsed"
+      },
+      "work_time_h": {
+        "name": "Operating time"
+      },
+      "preheater_time_h": {
+        "name": "Preheater operating time"
+      },
+      "error_code": {
+        "name": "Error code"
+      },
+      "firmware": {
+        "name": "Firmware"
+      }
+    },
+    "binary_sensor": {
+      "filter_alert": {
+        "name": "Filter replacement"
+      },
+      "problem": {
+        "name": "Fault"
+      },
+      "server_connected": {
+        "name": "Cloud connection"
+      }
+    },
+    "select": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "auto": "Automatic",
+          "manual": "Manual"
+        }
+      }
+    },
+    "number": {
+      "manual_fan_level": {
+        "name": "Manual fan level"
+      },
+      "target_humidity": {
+        "name": "Target humidity"
+      },
+      "target_co2": {
+        "name": "Target CO2"
+      },
+      "fireplace_fan_level": {
+        "name": "Fireplace fan level"
+      },
+      "boost_timeout": {
+        "name": "Boost duration"
+      },
+      "fireplace_timeout": {
+        "name": "Fireplace duration"
+      },
+      "filter_interval_h": {
+        "name": "Filter interval"
+      },
+      "auto_min_fan_level": {
+        "name": "Auto minimum fan level"
+      },
+      "auto_max_fan_level": {
+        "name": "Auto maximum fan level"
+      },
+      "bypass_min_fan_level": {
+        "name": "Bypass open minimum level"
+      },
+      "humidity_min_fan_level": {
+        "name": "High humidity minimum level"
+      }
+    },
+    "switch": {
+      "power_on": {
+        "name": "Ventilation"
+      },
+      "boost_on": {
+        "name": "Boost"
+      },
+      "fireplace_on": {
+        "name": "Fireplace mode"
+      },
+      "humidity_boost": {
+        "name": "Humidity boost"
+      },
+      "presence_detection": {
+        "name": "Smart presence detection"
+      },
+      "summer_bypass_auto": {
+        "name": "Summer bypass auto"
+      },
+      "smart_preheat": {
+        "name": "Smart preheat (beta)"
+      }
+    },
+    "button": {
+      "filter_reset": {
+        "name": "Reset filter timer"
+      }
+    }
+  }
+}
