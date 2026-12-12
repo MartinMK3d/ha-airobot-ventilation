@@ -78,6 +78,14 @@ python3 tools/airobot_probe.py 192.168.1.50
 
 The automatic mode registers are **not documented by Airobot**. They were found by changing settings in the Airobot app and watching which registers changed, then checked by writing the original values back. Airobot may change them in a later firmware. The integration writes only within the ranges the Airobot app allows. Use it at your own risk.
 
+## Support
+
+This integration is free and always will be. If it is useful to you and you would like to say thanks, you can buy me a coffee:
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/nitrammk)
+
+Bug reports, register findings from other Airobot models and pull requests are just as welcome.
+
 ## License
 
 [MIT](LICENSE)
