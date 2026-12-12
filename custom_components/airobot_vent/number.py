@@ -5,10 +5,12 @@ from dataclasses import dataclass
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription, NumberMode
 from homeassistant.const import (
-    CONCENTRATION_PARTS_PER_MILLION, PERCENTAGE, EntityCategory, UnitOfTime,
+    PERCENTAGE, EntityCategory, UnitOfTime,
 )
 
 from homeassistant.exceptions import HomeAssistantError
+
+from .const import UNIT_PPM
 
 from .entity import AirobotEntity
 
@@ -27,7 +29,7 @@ NUMBERS = (
     N(key="target_humidity", register=2003, scale=10, native_min_value=5, native_max_value=95, native_step=1,
       native_unit_of_measurement=PERCENTAGE, mode=NumberMode.SLIDER, icon="mdi:water-percent"),
     N(key="target_co2", register=2004, native_min_value=450, native_max_value=2000, native_step=50,
-      native_unit_of_measurement=CONCENTRATION_PARTS_PER_MILLION, mode=NumberMode.SLIDER, icon="mdi:molecule-co2"),
+      native_unit_of_measurement=UNIT_PPM, mode=NumberMode.SLIDER, icon="mdi:molecule-co2"),
     N(key="auto_min_fan_level", register=2025, native_min_value=1, native_max_value=10, native_step=1,
       mode=NumberMode.BOX, icon="mdi:fan-chevron-down", entity_category=CFG),
     N(key="auto_max_fan_level", register=2023, native_min_value=1, native_max_value=10, native_step=1,

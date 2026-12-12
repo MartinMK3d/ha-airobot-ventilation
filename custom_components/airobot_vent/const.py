@@ -28,3 +28,15 @@ ERROR_FLAGS = {
 }
 
 MODES = {1: "auto", 2: "manual"}
+
+# Unit constants: HA 2026.7 added UnitOfRatio/UnitOfDensity and deprecated the
+# CONCENTRATION_* constants (removal in 2027.8). Fall back to plain strings on
+# older cores so the integration keeps working from 2025.1 onwards.
+try:
+    from homeassistant.const import UnitOfDensity, UnitOfRatio
+
+    UNIT_PPM = UnitOfRatio.PARTS_PER_MILLION
+    UNIT_UG_M3 = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+except ImportError:  # HA < 2026.7
+    UNIT_PPM = "ppm"
+    UNIT_UG_M3 = "μg/m³"
