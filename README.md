@@ -41,7 +41,7 @@ Copy `custom_components/airobot_vent` to `<config>/custom_components/` and resta
 ## Dashboard card
 
 1. Copy `www/airobot-vent-card.js` to `<config>/www/`.
-2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.3.1`, type *JavaScript module*. Raise `?v=` each time you replace the file.
+2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.3.2`, type *JavaScript module*. Raise `?v=` each time you replace the file.
 3. Add the card:
 
 ```yaml
@@ -49,9 +49,18 @@ type: custom:airobot-vent-card
 prefix: airobot          # entity ID prefix, default "airobot"
 language: en             # en / et, default: HA language
 entities:                # optional overrides
-  power_sensor: sensor.ventilation_plug_power      # e.g. a smart plug
-  cost_sensor: sensor.ventilation_cost_this_month  # monetary sensor
+  power_sensor: sensor.ventilation_plug_power      # optional, see below
+  cost_sensor: sensor.ventilation_cost_this_month  # optional, see below
 ```
+
+### Power use and cost (optional)
+
+The Airobot unit does not report its own power use over Modbus, so the integration has no power or energy sensor. The power tile on the card is optional and uses sensors you add yourself:
+
+- `power_sensor`: a power sensor in W, for example from a smart plug or an energy meter that the unit is connected to.
+- `cost_sensor`: a monetary sensor, for example this month's cost. You can make one from the plug's energy sensor with a *Utility meter* helper and a template sensor, or use the cost sensor that the Energy dashboard creates.
+
+Set both under `entities:` with your own entity IDs. Without `power_sensor` the tile shows the fan level instead.
 
 ### Unit drawing
 

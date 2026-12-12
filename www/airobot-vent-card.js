@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.3.1";
+const CARD_VERSION = "0.3.2";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -303,8 +303,8 @@ class AirobotVentCard extends HTMLElement {
       <rect x="255" y="59" width="490" height="323" rx="16" fill="url(#gBody)"/>
       <g clip-path="url(#cBody)">
         <rect x="255" y="59" width="490" height="323" fill="url(#gSheen)"/>
-        <path d="M255 290 L255 382 L352 382 Z" fill="url(#gBlueL)"/>
-        <path d="M745 290 L745 382 L648 382 Z" fill="url(#gBlueR)"/>
+        <path d="M255 290 L352 382 L307 382 L255 333 Z" fill="url(#gBlueL)"/>
+        <path d="M745 290 L648 382 L693 382 L745 333 Z" fill="url(#gBlueR)"/>
         <path d="M255 290 L352 382" class="bl"/>
         <path d="M745 290 L648 382" class="bl"/>
       </g>
