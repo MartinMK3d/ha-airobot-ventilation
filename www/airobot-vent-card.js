@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.3.4";
+const CARD_VERSION = "0.3.5";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -142,6 +142,7 @@ class AirobotVentCard extends HTMLElement {
   .edge { fill: none; stroke: var(--u-edge); stroke-width: 1.5; }
   .bl { stroke: rgba(255,255,255,.55); stroke-width: 2; fill: none; }
   .badge { fill: var(--card-background-color, #fff); fill-opacity: .9; stroke: var(--divider-color, rgba(0,0,0,.12)); stroke-width: 1.5; }
+  .rpm { display: none; font: 600 34px var(--ha-font-family-body, sans-serif); fill: var(--secondary-text-color); }
   .halo { paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-opacity: .85; stroke-width: 5px; stroke-linejoin: round; }
   .fan { transform-box: fill-box; transform-origin: center; animation: spin var(--fspd, 2s) linear infinite; }
   .paused .flow, .paused .fan { animation-play-state: paused; }
@@ -196,7 +197,7 @@ class AirobotVentCard extends HTMLElement {
     .pt.outside { left: 0; top: 0; } .pt.exhaust { left: 0; bottom: 0; }
     .pt.extract { right: 0; top: 0; } .pt.supply { right: 0; bottom: 0; }
     .pl { font-size: .6rem; letter-spacing: .2px; } .pv { font-size: 1.05rem; } .ps { font-size: .7rem; }
-    #tFanS, #tFanE { display: none; } .kpis { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } .acts { grid-template-columns: 1fr 1fr; } }
+    #tFanS, #tFanE { display: none; } .rpm { display: inline; } .kpis { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } .acts { grid-template-columns: 1fr 1fr; } }
 </style>
 <ha-card>
   <div class="wrap">
@@ -331,11 +332,13 @@ class AirobotVentCard extends HTMLElement {
     <circle r="25" class="badge"/>
     <g class="fan" id="fanS"><path d="M0-18 C8-15 7-5 0 0 C-7-5 -8-15 0-18Z M16 9 C10 16 1 12 0 0 C8 2 15 3 16 9Z M-16 9 C-15 3 -8 2 0 0 C-1 12 -10 16 -16 9Z" fill="var(--primary-color)"/></g>
     <text y="-36" class="sub halo" text-anchor="middle" id="tFanS"></text>
+    <text y="-40" class="rpm halo" text-anchor="middle" id="tFanSm"></text>
   </g>
   <g transform="translate(332 319)" class="port" data-e="extract_rpm">
     <circle r="25" class="badge"/>
     <g class="fan" id="fanE"><path d="M0-18 C8-15 7-5 0 0 C-7-5 -8-15 0-18Z M16 9 C10 16 1 12 0 0 C8 2 15 3 16 9Z M-16 9 C-15 3 -8 2 0 0 C-1 12 -10 16 -16 9Z" fill="var(--secondary-text-color)"/></g>
     <text y="-36" class="sub halo" text-anchor="middle" id="tFanE"></text>
+    <text y="-40" class="rpm halo" text-anchor="middle" id="tFanEm"></text>
   </g>
 </svg>`;
   }
@@ -382,6 +385,7 @@ class AirobotVentCard extends HTMLElement {
     $("fanS").style.animationPlayState = sr > 0 ? "running" : "paused"; $("fanE").style.animationPlayState = er > 0 ? "running" : "paused";
     $("tFanS").textContent = `${t("fan_in")} ${sl} · ${Math.round(sr)} rpm`;
     $("tFanE").textContent = `${t("fan_out")} ${el} · ${Math.round(er)} rpm`;
+    $("tFanSm").textContent = `${Math.round(sr)} rpm`; $("tFanEm").textContent = `${Math.round(er)} rpm`;
     $("stage").classList.toggle("paused", !running);
 
     // chips
