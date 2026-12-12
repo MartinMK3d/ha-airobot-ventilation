@@ -4,6 +4,14 @@ Local, cloud-free Home Assistant integration for **Airobot heat-recovery ventila
 
 > Not affiliated with Airobot. Home Assistant's built-in `airobot` integration is for the Airobot TE1 *thermostat*; this one is for the *ventilation units* and uses the domain `airobot_vent`, so both can run side by side.
 
+![Ventilation card](docs/images/card-light.png)
+
+| Wall panel (`layout: panel`) | Wall display (`layout: display`) |
+|---|---|
+| ![Wall panel layout](docs/images/wall-panel-dark.png) | ![Wall display layout](docs/images/wall-display-dark.png) |
+
+*Screenshots use demo data. Both wall layouts have light and dark themes.*
+
 ## Features
 
 - **Sensors:** outdoor, supply, extract and exhaust air temperature and humidity, CO₂, VOC (and PM2.5 if fitted), heat-recovery efficiency, fan levels and RPM, filter time, operating and preheater hours, error flags and cloud connection.
