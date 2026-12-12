@@ -200,6 +200,9 @@
       },
       "server_connected": {
         "name": "Pilveühendus"
+      },
+      "preheater_on": {
+        "name": "Eelküte"
       }
     },
     "select": {

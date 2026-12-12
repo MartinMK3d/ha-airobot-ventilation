@@ -54,7 +54,7 @@ Heat-recovery efficiency reads 0 % while the summer bypass is open.
 ## Dashboard card
 
 1. Copy `www/airobot-vent-card.js` to `<config>/www/`.
-2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.5.2`, type *JavaScript module*. Raise `?v=` each time you replace the file.
+2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.5.3`, type *JavaScript module*. Raise `?v=` each time you replace the file.
 3. Add the card:
 
 ```yaml
@@ -113,11 +113,13 @@ image_dark: /local/my-unit-dark.webp     # optional
 | Platform | Entities |
 |---|---|
 | sensor | outside / supply / extract / exhaust temperature and humidity, CO₂, VOC index, heat-recovery efficiency, supply / extract fan level and speed, filter time remaining / elapsed, operating time, preheater operating time, error code, firmware |
-| binary_sensor | filter replacement, fault, cloud connection |
+| binary_sensor | preheater running, filter replacement, fault, cloud connection |
 | select | mode (auto / manual) |
 | number | manual fan level, target humidity, target CO₂, fireplace fan level, boost duration, fireplace duration, filter interval, auto minimum / maximum fan level, bypass-open minimum level, high-humidity minimum level |
 | switch | ventilation, boost, fireplace mode, humidity boost, smart presence detection, summer bypass auto, smart preheat (beta) |
 | button | reset filter timer |
+
+The unit has no register that says the preheater is on. The *Preheater* binary sensor is on while the preheater run-time counter (input register 1020) keeps growing, and stays on for 90 seconds after it stops. Register 1020 is not in the 2026 register list, so on some units the counter may stay at 0.
 
 ## Modbus register map
 

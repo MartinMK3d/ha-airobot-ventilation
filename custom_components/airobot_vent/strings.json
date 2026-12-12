@@ -200,6 +200,9 @@
       },
       "server_connected": {
         "name": "Cloud connection"
+      },
+      "preheater_on": {
+        "name": "Preheater"
       }
     },
     "select": {

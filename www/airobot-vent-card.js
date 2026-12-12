@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.5.2";
+const CARD_VERSION = "0.5.3";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -19,6 +19,7 @@ const DEFAULTS = (p) => ({
   filter_remaining: `sensor.${p}_filter_time_remaining`,
   filter_alert: `binary_sensor.${p}_filter_replacement`,
   fault: `binary_sensor.${p}_fault`,
+  preheater: `binary_sensor.${p}_preheater`,
   mode: `select.${p}_mode`,
   manual_level: `number.${p}_manual_fan_level`,
   target_rh: `number.${p}_target_humidity`,
@@ -51,7 +52,7 @@ const I18N = {
     level_word: "tase", all_ok: "Kõik on korras", outdoor: "Väljas", indoor: "Sees", voc: "VOC indeks", pm25: "PM2.5",
     price_now: "Elekter praegu", next24: "järgmised 24 h", cheapest: "Odavaim", avg24: "24 h keskmine", now: "nüüd",
     typical: "tavaline", good: "Hea", moderate: "Mõõdukas", poor: "Halb", issues: "Vajab tähelepanu",
-    home: "Kodu", today: "täna", cents_kwh: "s/kWh", cents: "s",
+    home: "Kodu", today: "täna", preheat: "Eelküte", cents_kwh: "s/kWh", cents: "s",
   },
   en: {
     title: "Ventilation", outside: "Outdoor air", supply: "Supply", extract: "Extract",
@@ -68,7 +69,7 @@ const I18N = {
     level_word: "level", all_ok: "All good", outdoor: "Outdoors", indoor: "Indoors", voc: "VOC index", pm25: "PM2.5",
     price_now: "Electricity now", next24: "next 24 h", cheapest: "Cheapest", avg24: "24 h average", now: "now",
     typical: "typical", good: "Good", moderate: "Moderate", poor: "Poor", issues: "Needs attention",
-    home: "Home", today: "today", cents_kwh: "c/kWh", cents: "c",
+    home: "Home", today: "today", preheat: "Preheater", cents_kwh: "c/kWh", cents: "c",
   },
 };
 
@@ -174,6 +175,14 @@ class AirobotVentCard extends HTMLElement {
   .pl { font-size: .72rem; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--secondary-text-color); }
   .pv { font-size: 1.55rem; font-weight: 700; }
   .ps { font-size: .82rem; color: var(--secondary-text-color); }
+  .ph .phc { fill: var(--card-background-color, #fff); stroke: var(--divider-color, rgba(0,0,0,.15)); stroke-width: 1.5; }
+  .ph path { fill: none; stroke: var(--secondary-text-color); stroke-width: 2.6; stroke-linecap: round; opacity: .55; }
+  .ph .phl { font: 700 15px var(--ha-font-family-body, sans-serif); letter-spacing: .5px; fill: #f97316; display: none; }
+  .ph.on .phc { fill: color-mix(in srgb, #f97316 18%, var(--card-background-color, #fff)); stroke: #f97316; }
+  .ph.on path { stroke: #f97316; opacity: 1; }
+  .ph.on .phl { display: inline; }
+  .ph.on { animation: phglow 1.8s ease-in-out infinite; }
+  @keyframes phglow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(249,115,22,.5)); } 50% { filter: drop-shadow(0 0 9px rgba(249,115,22,.9)); } }
   .flow { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 2 16; stroke-width: 7; animation: dash var(--spd, 2s) linear infinite; opacity: .95; }
   .duct { fill: none; stroke-width: 16; stroke-linecap: round; opacity: .16; }
   svg { --u-top: #f7f7f8; --u-bot: #e1e2e4; --u-sh0: rgba(255,255,255,.75); --u-edge: rgba(0,0,0,.09); }
@@ -361,6 +370,13 @@ class AirobotVentCard extends HTMLElement {
   <path class="flow" id="fFresh" d="M40 139 H380 L620 319 H960" stroke="url(#gFresh)"/>
   <path class="flow" id="fStale" d="M960 139 H620 L380 319 H40" stroke="url(#gStale)"/>
 
+  <!-- preheater on the outdoor-air intake -->
+  <g class="port ph" id="ph" data-e="preheater" transform="translate(212 139)" style="display:none">
+    <circle r="20" class="phc"/>
+    <path d="M-10 -6 V6 M-5 -6 V6 M0 -6 V6 M5 -6 V6 M10 -6 V6 M-10 -6 H-5 M0 -6 H5 M-5 6 H0 M5 6 H10"/>
+    <text y="-30" class="phl halo" text-anchor="middle" id="tPh"></text>
+  </g>
+
   <!-- heat exchanger: efficiency badge where the flows cross -->
   <g class="port" data-e="efficiency">
     <circle cx="500" cy="229" r="44" class="badge"/>
@@ -421,6 +437,10 @@ class AirobotVentCard extends HTMLElement {
     const spd = (l) => (l > 0 ? `${(3.2 - l * 0.25).toFixed(2)}s` : "0s");
     $("fFresh").style.setProperty("--spd", spd(sl)); $("fStale").style.setProperty("--spd", spd(el));
     $("fFresh").style.opacity = sl > 0 && running ? ".95" : ".15"; $("fStale").style.opacity = el > 0 && running ? ".95" : ".15";
+    const phSt = this._st("preheater");
+    $("ph").style.display = phSt ? "" : "none";
+    $("ph").classList.toggle("on", phSt?.state === "on");
+    $("tPh").textContent = t("preheat").toUpperCase();
     const fs = (r) => (r > 0 ? `${Math.max(0.25, 900 / r).toFixed(2)}s` : "0s");
     $("fanS").style.setProperty("--fspd", fs(sr)); $("fanE").style.setProperty("--fspd", fs(er));
     $("fanS").style.animationPlayState = sr > 0 ? "running" : "paused"; $("fanE").style.animationPlayState = er > 0 ? "running" : "paused";
@@ -640,7 +660,8 @@ Object.assign(AirobotVentCard.prototype, {
     $("orb").classList.toggle("off", !running);
     $("orb").style.setProperty("--glow", running ? (0.25 + (cur || 0) * 0.075).toFixed(2) : 0);
     $("osub").textContent = !running ? t("off") : mode === "auto" ? t("auto") : t("manual");
-    $("mchip").innerHTML = `<ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode || "auto")} · ${t("level_word")} ${sl ?? "–"}`;
+    $("mchip").innerHTML = `<ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode || "auto")} · ${t("level_word")} ${sl ?? "–"}`
+      + (this._on("preheater") ? ` · <span style="color:#f97316">${t("preheat")}</span>` : "");
     const pr = this._presets();
     {
       const near = mode === "manual" && ml !== null ? (ml <= (pr.low + pr.normal) / 2 ? "low" : ml < (pr.normal + pr.high) / 2 ? "normal" : "high") : null;
@@ -846,6 +867,7 @@ Object.assign(AirobotVentCard.prototype, {
     const eff = this._num("efficiency");
     const bo = this._on("boost"), fo = this._on("fireplace");
     $("chips").innerHTML = `<span class="pill"><ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode || "auto")} ${sl ?? "–"}</span>`
+      + (this._on("preheater") ? `<span class="pill" style="color:#f97316"><ha-icon icon="mdi:heating-coil"></ha-icon>${t("preheat")}</span>` : "")
       + (bo ? `<span class="pill"><ha-icon icon="mdi:rocket-launch"></ha-icon>${t("boost")}</span>` : "") + (fo ? `<span class="pill"><ha-icon icon="mdi:fireplace"></ha-icon>${t("fireplace")}</span>` : "");
     $("bBoost").classList.toggle("on", bo); $("bBoost").querySelector("span").textContent = t("boost");
     $("bFire").classList.toggle("on", fo); $("bFire").querySelector("span").textContent = t("fireplace");

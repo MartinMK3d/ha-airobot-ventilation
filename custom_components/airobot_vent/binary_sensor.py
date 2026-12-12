@@ -10,6 +10,7 @@ from .entity import AirobotEntity
 
 B = BinarySensorEntityDescription
 BINARY_SENSORS = (
+    B(key="preheater_on", device_class=BinarySensorDeviceClass.HEAT, icon="mdi:heating-coil"),
     B(key="filter_alert", device_class=BinarySensorDeviceClass.PROBLEM, icon="mdi:air-filter"),
     B(key="problem", device_class=BinarySensorDeviceClass.PROBLEM),
     B(key="server_connected", device_class=BinarySensorDeviceClass.CONNECTIVITY, entity_category=EntityCategory.DIAGNOSTIC),

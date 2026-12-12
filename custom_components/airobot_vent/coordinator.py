@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import logging
+import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -73,6 +74,7 @@ def parse(ir: list[int], hr: list[int], co: list[int]) -> dict[str, Any]:
         "extract_fan_rpm": r(1017),
         "work_time_h": round(_u32(ir, 1018 - IR_START) / 3_600_000, 1),
         "preheater_time_h": round(_u32(ir, 1020 - IR_START) / 3_600_000, 1),
+        "preheater_ms": _u32(ir, 1020 - IR_START),
         "error_code": errors,
         "errors": [name for bit, name in ERROR_FLAGS.items() if errors & bit],
         "server_connected": bool(r(1028)),
@@ -152,6 +154,9 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Optional blocks the unit answered at setup; filled by async_probe().
         self.capabilities: dict[str, bool] = {}
         self.probe_raw: dict[str, list[int] | None] = {}
+        # The unit has no 'preheater on' flag, only a run-time counter.
+        self._ph_prev: int | None = None
+        self._ph_hold_until = 0.0
 
     async def async_probe(self) -> None:
         """Find out once which optional register blocks this unit has."""
@@ -173,6 +178,17 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if key is not None and self.data is not None:
             self.async_set_updated_data({**self.data, key: local if local is not None else value})
         await self.async_request_refresh()
+
+    def _with_preheater(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Preheater counts as on while its run-time counter keeps growing."""
+        now = time.monotonic()
+        ms = data["preheater_ms"]
+        if self._ph_prev is not None and ms > self._ph_prev:
+            # Hold for three polls so a short gap between counts does not flicker.
+            self._ph_hold_until = now + 3 * DEFAULT_SCAN_INTERVAL
+        self._ph_prev = ms
+        data["preheater_on"] = now < self._ph_hold_until
+        return data
 
     def has(self, capability: str | None) -> bool:
         """True when the entity needs no optional block or the unit has it."""
@@ -196,7 +212,9 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     [(4, IR_START, IR_COUNT), (3, HR_START, HR_COUNT), (1, CO_START, CO_COUNT)],
                     [OPTIONAL_BLOCKS[k] for k in opt_keys],
                 )
-                return {**parse(ir, hr, co), **parse_optional(dict(zip(opt_keys, opt)))}
+                return self._with_preheater(
+                    {**parse(ir, hr, co), **parse_optional(dict(zip(opt_keys, opt)))}
+                )
             except AirobotModbusError as err:
                 last_err = err
         raise UpdateFailed(f"Airobot read failed: {last_err}")
