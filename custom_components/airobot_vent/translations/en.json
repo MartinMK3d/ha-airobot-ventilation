@@ -28,10 +28,12 @@
         "title": "Unit",
         "data": {
           "model": "Unit model",
-          "heat_exchanger": "Heat exchanger"
+          "heat_exchanger": "Heat exchanger",
+          "scan_interval": "Update interval"
         },
         "data_description": {
-          "model": "The model is on the unit's identification plate. All models use the same Modbus registers; optional features are detected automatically."
+          "model": "The model is on the unit's identification plate. All models use the same Modbus registers; optional features are detected automatically.",
+          "scan_interval": "How often the integration reads the unit, in seconds (10–300). Controls are sent straight away regardless. Shorter intervals write more history to the database."
         }
       }
     }

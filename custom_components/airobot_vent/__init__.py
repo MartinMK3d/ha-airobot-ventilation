@@ -12,7 +12,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .const import CONF_UNIT_ID, DOMAIN
+from .const import CONF_SCAN_INTERVAL, CONF_UNIT_ID, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .coordinator import AirobotCoordinator
 from .modbus import AirobotModbusClient
 
@@ -48,7 +48,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirobotConfigEntry) -> b
     client = AirobotModbusClient(
         entry.data[CONF_HOST], entry.data[CONF_PORT], entry.data[CONF_UNIT_ID]
     )
-    coordinator = AirobotCoordinator(hass, client)
+    coordinator = AirobotCoordinator(
+        hass, client, entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    )
     await coordinator.async_probe()
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

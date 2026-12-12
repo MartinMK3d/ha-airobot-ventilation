@@ -9,12 +9,14 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    NumberSelector, NumberSelectorConfig, NumberSelectorMode,
     SelectSelector, SelectSelectorConfig, SelectSelectorMode,
 )
 
 from .const import (
-    CONF_HEAT_EXCHANGER, CONF_MODEL, CONF_UNIT_ID, DEFAULT_HEAT_EXCHANGER,
-    DEFAULT_PORT, DEFAULT_UNIT_ID, DOMAIN, HEAT_EXCHANGERS, MODEL_OPTIONS, MODEL_UNKNOWN,
+    CONF_HEAT_EXCHANGER, CONF_MODEL, CONF_SCAN_INTERVAL, CONF_UNIT_ID,
+    DEFAULT_HEAT_EXCHANGER, DEFAULT_PORT, DEFAULT_SCAN_INTERVAL, DEFAULT_UNIT_ID, DOMAIN,
+    HEAT_EXCHANGERS, MAX_SCAN_INTERVAL, MIN_SCAN_INTERVAL, MODEL_OPTIONS, MODEL_UNKNOWN,
 )
 from .modbus import AirobotModbusClient, AirobotModbusError
 
@@ -77,16 +79,29 @@ class AirobotConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class AirobotOptionsFlow(OptionsFlow):
-    """Model and heat exchanger type; can be changed at any time."""
+    """Model, heat exchanger type and polling interval; can be changed at any time."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
+            # The number selector returns a float; the coordinator wants whole seconds.
+            user_input[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
             return self.async_create_entry(data=user_input)
         opts = self.config_entry.options
         schema = vol.Schema(
-            _unit_schema(
-                opts.get(CONF_MODEL, MODEL_UNKNOWN),
-                opts.get(CONF_HEAT_EXCHANGER, DEFAULT_HEAT_EXCHANGER),
-            )
+            {
+                **_unit_schema(
+                    opts.get(CONF_MODEL, MODEL_UNKNOWN),
+                    opts.get(CONF_HEAT_EXCHANGER, DEFAULT_HEAT_EXCHANGER),
+                ),
+                vol.Required(
+                    CONF_SCAN_INTERVAL,
+                    default=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL, step=5,
+                        unit_of_measurement="s", mode=NumberSelectorMode.BOX,
+                    )
+                ),
+            }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

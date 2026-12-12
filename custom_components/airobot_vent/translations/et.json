@@ -28,10 +28,12 @@
         "title": "Seade",
         "data": {
           "model": "Seadme mudel",
-          "heat_exchanger": "Soojusvaheti"
+          "heat_exchanger": "Soojusvaheti",
+          "scan_interval": "Uuendusintervall"
         },
         "data_description": {
-          "model": "Mudel on kirjas seadme andmesildil. Kõik mudelid kasutavad samu Modbusi registreid; lisavõimalused tuvastatakse automaatselt."
+          "model": "Mudel on kirjas seadme andmesildil. Kõik mudelid kasutavad samu Modbusi registreid; lisavõimalused tuvastatakse automaatselt.",
+          "scan_interval": "Kui tihti integratsioon seadmest andmeid loeb, sekundites (10–300). Juhtkäsud saadetakse alati kohe. Lühem intervall kirjutab andmebaasi rohkem ajalugu."
         }
       }
     }

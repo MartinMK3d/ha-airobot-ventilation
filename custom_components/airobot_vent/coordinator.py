@@ -145,11 +145,15 @@ def _block_ok(key: str, values: list[int] | None) -> bool:
 
 
 class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    def __init__(self, hass: HomeAssistant, client: AirobotModbusClient) -> None:
+    def __init__(
+        self, hass: HomeAssistant, client: AirobotModbusClient,
+        scan_interval: int = DEFAULT_SCAN_INTERVAL,
+    ) -> None:
         super().__init__(
             hass, _LOGGER, name=DOMAIN,
-            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
+            update_interval=timedelta(seconds=scan_interval),
         )
+        self.scan_interval = scan_interval
         self.client = client
         # Optional blocks the unit answered at setup; filled by async_probe().
         self.capabilities: dict[str, bool] = {}
@@ -185,7 +189,7 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ms = data["preheater_ms"]
         if self._ph_prev is not None and ms > self._ph_prev:
             # Hold for three polls so a short gap between counts does not flicker.
-            self._ph_hold_until = now + 3 * DEFAULT_SCAN_INTERVAL
+            self._ph_hold_until = now + 3 * self.scan_interval
         self._ph_prev = ms
         data["preheater_on"] = now < self._ph_hold_until
         return data

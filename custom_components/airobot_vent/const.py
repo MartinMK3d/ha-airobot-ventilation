@@ -8,7 +8,10 @@ CONF_HEAT_EXCHANGER = "heat_exchanger"
 
 DEFAULT_PORT = 502
 DEFAULT_UNIT_ID = 1
+CONF_SCAN_INTERVAL = "scan_interval"
 DEFAULT_SCAN_INTERVAL = 30  # seconds
+MIN_SCAN_INTERVAL = 10
+MAX_SCAN_INTERVAL = 300
 
 # Register blocks verified against firmware 527 (2026-12-11)
 IR_START, IR_COUNT = 1000, 36   # FC04 input registers 1000..1035
