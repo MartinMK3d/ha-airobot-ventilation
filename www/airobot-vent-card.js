@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.3.2";
+const CARD_VERSION = "0.3.3";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -135,8 +135,8 @@ class AirobotVentCard extends HTMLElement {
   .ps { font-size: .82rem; color: var(--secondary-text-color); }
   .flow { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 2 16; stroke-width: 7; animation: dash var(--spd, 2s) linear infinite; opacity: .95; }
   .duct { fill: none; stroke-width: 16; stroke-linecap: round; opacity: .16; }
-  svg { --u-top: #fdfdfe; --u-bot: #e9ecf0; --u-sh0: rgba(255,255,255,.7); --u-edge: rgba(0,0,0,.09); }
-  svg.dark { --u-top: #3b3f45; --u-bot: #1d1f23; --u-sh0: rgba(255,255,255,.08); --u-edge: rgba(255,255,255,.08); }
+  svg { --u-top: #f7f7f8; --u-bot: #e1e2e4; --u-sh0: rgba(255,255,255,.75); --u-edge: rgba(0,0,0,.09); }
+  svg.dark { --u-top: #38393b; --u-bot: #1a1a1c; --u-sh0: rgba(255,255,255,.14); --u-edge: rgba(255,255,255,.08); }
   .bt { stop-color: var(--u-top); } .bb { stop-color: var(--u-bot); }
   .sh0 { stop-color: var(--u-sh0); } .sh1 { stop-color: var(--u-sh0); stop-opacity: 0; }
   .edge { fill: none; stroke: var(--u-edge); stroke-width: 1.5; }
@@ -288,7 +288,7 @@ class AirobotVentCard extends HTMLElement {
     <linearGradient id="gSheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="sh0"/><stop offset=".55" class="sh1"/></linearGradient>
     <linearGradient id="gBlueL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fc8ff"/><stop offset="1" stop-color="#1e88ff"/></linearGradient>
     <linearGradient id="gBlueR" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fc8ff"/><stop offset="1" stop-color="#1e88ff"/></linearGradient>
-    <clipPath id="cBody"><rect x="255" y="59" width="490" height="323" rx="16"/></clipPath>
+    <clipPath id="cBody"><rect x="255" y="59" width="490" height="323" rx="4"/></clipPath>
   </defs>
 
   <!-- ducts outside the unit -->
@@ -300,15 +300,15 @@ class AirobotVentCard extends HTMLElement {
   <!-- unit: vector drawing of the front panel; an optional picture replaces it -->
   <g filter="url(#sh)">
     <g id="bodyFb">
-      <rect x="255" y="59" width="490" height="323" rx="16" fill="url(#gBody)"/>
+      <rect x="255" y="59" width="490" height="323" rx="4" fill="url(#gBody)"/>
       <g clip-path="url(#cBody)">
         <rect x="255" y="59" width="490" height="323" fill="url(#gSheen)"/>
-        <path d="M255 290 L352 382 L307 382 L255 333 Z" fill="url(#gBlueL)"/>
-        <path d="M745 290 L648 382 L693 382 L745 333 Z" fill="url(#gBlueR)"/>
-        <path d="M255 290 L352 382" class="bl"/>
-        <path d="M745 290 L648 382" class="bl"/>
+        <path d="M255 305.5 L332.2 382 L269.7 382 L255 365.2 Z" fill="url(#gBlueL)"/>
+        <path d="M745 305.5 L667.8 382 L730.3 382 L745 365.2 Z" fill="url(#gBlueR)"/>
+        <path d="M255 305.5 L332.2 382" class="bl"/>
+        <path d="M745 305.5 L667.8 382" class="bl"/>
       </g>
-      <rect x="255.75" y="59.75" width="488.5" height="321.5" rx="15.5" class="edge"/>
+      <rect x="255.75" y="59.75" width="488.5" height="321.5" rx="3.5" class="edge"/>
     </g>
     <image id="unitImg" x="255" y="59" width="490" height="323" preserveAspectRatio="xMidYMid meet" style="display:none"/>
   </g>
