@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.3.5";
+const CARD_VERSION = "0.3.6";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -383,8 +383,8 @@ class AirobotVentCard extends HTMLElement {
     const fs = (r) => (r > 0 ? `${Math.max(0.25, 900 / r).toFixed(2)}s` : "0s");
     $("fanS").style.setProperty("--fspd", fs(sr)); $("fanE").style.setProperty("--fspd", fs(er));
     $("fanS").style.animationPlayState = sr > 0 ? "running" : "paused"; $("fanE").style.animationPlayState = er > 0 ? "running" : "paused";
-    $("tFanS").textContent = `${t("fan_in")} ${sl} · ${Math.round(sr)} rpm`;
-    $("tFanE").textContent = `${t("fan_out")} ${el} · ${Math.round(er)} rpm`;
+    $("tFanS").textContent = `${t("fan_in")} · ${Math.round(sr)} rpm`;
+    $("tFanE").textContent = `${t("fan_out")} · ${Math.round(er)} rpm`;
     $("tFanSm").textContent = `${Math.round(sr)} rpm`; $("tFanEm").textContent = `${Math.round(er)} rpm`;
     $("stage").classList.toggle("paused", !running);
 
