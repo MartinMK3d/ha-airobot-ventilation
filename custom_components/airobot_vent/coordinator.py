@@ -78,10 +78,8 @@ def parse(ir: list[int], hr: list[int], co: list[int]) -> dict[str, Any]:
         "server_connected": bool(r(1028)),
         "voc": _u16(r(1029)),
         "pm25": None if pm25 == 0xFFFFFFFF else pm25,
-        # The unit reports 0 while the bypass is open (no heat recovery to
-        # measure); show that as unknown, not as 0 %.
-        "heat_recovery_efficiency": efficiency or None,
-        "heat_recovery_raw": efficiency,
+        # The unit reports 0 while the bypass is open: no heat is recovered.
+        "heat_recovery_efficiency": efficiency,
         "mode_raw": h(2000),
         "mode": MODES.get(h(2000), str(h(2000))),
         "target_humidity": round(h(2003) / 10, 1),

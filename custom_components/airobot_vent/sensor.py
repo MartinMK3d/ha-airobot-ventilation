@@ -97,6 +97,4 @@ class AirobotSensor(AirobotEntity, SensorEntity):
             return {"code": data.get("reason_code"), "detail": data.get("reason_detail")}
         if self._key == "auto_driver":
             return {"code": data.get("auto_driver_code")}
-        if self._key == "heat_recovery_efficiency":
-            return {"raw": data.get("heat_recovery_raw")}
         return None

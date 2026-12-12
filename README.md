@@ -49,7 +49,7 @@ Copy `custom_components/airobot_vent` to `<config>/custom_components/` and resta
 
 *Settings → Devices & services → Add integration → Airobot Ventilation*, then enter the unit's IP address (port `502` and unit ID `1` are the defaults), the model from the identification plate and the heat exchanger type (HRV or ERV).
 
-Heat-recovery efficiency shows *unknown* while the bypass is open: the unit reports 0 then.
+Heat-recovery efficiency reads 0 % while the summer bypass is open.
 
 ## Dashboard card
 
