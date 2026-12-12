@@ -10,8 +10,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
-    CO_COUNT, CO_START, DEFAULT_SCAN_INTERVAL, DOMAIN, ERROR_FLAGS,
-    HR_COUNT, HR_START, IR_COUNT, IR_START, MODES,
+    AUTO_DRIVERS, CO_COUNT, CO_START, DEFAULT_SCAN_INTERVAL, DOMAIN, ERROR_FLAGS,
+    HR_COUNT, HR_START, IR_COUNT, IR_START, MODES, OPTIONAL_BLOCKS,
+    OPTIONAL_VALID_RANGE, REASONS,
 )
 from .modbus import AirobotModbusClient, AirobotModbusError
 
@@ -52,6 +53,7 @@ def parse(ir: list[int], hr: list[int], co: list[int]) -> dict[str, Any]:
     pm25 = _u32(ir, 1031 - IR_START)
     filter_interval = h(2017)
     filter_elapsed = h(2018)
+    efficiency = r(1034)
     return {
         "firmware": r(1000),
         "extract_temp": _temp(r(1001)),
@@ -76,7 +78,10 @@ def parse(ir: list[int], hr: list[int], co: list[int]) -> dict[str, Any]:
         "server_connected": bool(r(1028)),
         "voc": _u16(r(1029)),
         "pm25": None if pm25 == 0xFFFFFFFF else pm25,
-        "heat_recovery_efficiency": r(1034),
+        # The unit reports 0 while the bypass is open (no heat recovery to
+        # measure); show that as unknown, not as 0 %.
+        "heat_recovery_efficiency": efficiency or None,
+        "heat_recovery_raw": efficiency,
         "mode_raw": h(2000),
         "mode": MODES.get(h(2000), str(h(2000))),
         "target_humidity": round(h(2003) / 10, 1),
@@ -98,6 +103,8 @@ def parse(ir: list[int], hr: list[int], co: list[int]) -> dict[str, Any]:
         "summer_bypass_auto": c(4003),
         "smart_preheat": c(4025),
         "humidity_boost": c(4027),
+        "voc_control": c(4030),
+        "pm_control": c(4031),
         "presence_detection": c(4034),
         "power_on": c(4000),
         "boost_on": c(4004),
@@ -107,6 +114,36 @@ def parse(ir: list[int], hr: list[int], co: list[int]) -> dict[str, Any]:
     }
 
 
+def parse_optional(blocks: dict[str, list[int] | None]) -> dict[str, Any]:
+    """Values from the optional blocks; a missing block gives no keys."""
+    out: dict[str, Any] = {}
+    if (v := blocks.get("airflow")) is not None:
+        out["supply_airflow"] = _u16(v[0])
+        out["extract_airflow"] = _u16(v[1])
+    if (v := blocks.get("reason")) is not None:
+        out["reason_code"] = v[0]
+        out["reason"] = REASONS.get(v[0], "other")
+        out["reason_detail"] = _u32(v, 1)
+        out["reason_timer_s"] = v[3]
+        out["auto_driver_code"] = v[4]
+        out["auto_driver"] = AUTO_DRIVERS.get(v[4], "other")
+        out["requested_fan_level"] = v[5]
+        out["fan_level_cap"] = v[6]
+    if (v := blocks.get("voc_target")) is not None:
+        out["target_voc"] = v[0]
+    if (v := blocks.get("pm_target")) is not None:
+        out["target_pm25"] = v[0]
+    return out
+
+
+def _block_ok(key: str, values: list[int] | None) -> bool:
+    if values is None:
+        return False
+    if (rng := OPTIONAL_VALID_RANGE.get(key)) is not None:
+        return all(rng[0] <= v <= rng[1] for v in values)
+    return True
+
+
 class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant, client: AirobotModbusClient) -> None:
         super().__init__(
@@ -114,6 +151,21 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
         self.client = client
+        # Optional blocks the unit answered at setup; filled by async_probe().
+        self.capabilities: dict[str, bool] = {}
+        self.probe_raw: dict[str, list[int] | None] = {}
+
+    async def async_probe(self) -> None:
+        """Find out once which optional register blocks this unit has."""
+        keys = list(OPTIONAL_BLOCKS)
+        try:
+            results = await self.client.read([], [OPTIONAL_BLOCKS[k] for k in keys])
+        except AirobotModbusError as err:
+            _LOGGER.warning("Airobot: probing optional registers failed: %s", err)
+            return
+        self.probe_raw = dict(zip(keys, results))
+        self.capabilities = {k: _block_ok(k, v) for k, v in self.probe_raw.items()}
+        _LOGGER.info("Airobot optional registers: %s (raw %s)", self.capabilities, self.probe_raw)
 
     async def async_write_register(self, address: int, value: int, key: str | None = None, local=None) -> None:
         try:
@@ -123,6 +175,10 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if key is not None and self.data is not None:
             self.async_set_updated_data({**self.data, key: local if local is not None else value})
         await self.async_request_refresh()
+
+    def has(self, capability: str | None) -> bool:
+        """True when the entity needs no optional block or the unit has it."""
+        return capability is None or self.capabilities.get(capability, False)
 
     async def async_write_coil(self, address: int, on: bool, key: str | None = None) -> None:
         try:
@@ -134,13 +190,15 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.async_request_refresh()
 
     async def _async_update_data(self) -> dict[str, Any]:
+        opt_keys = [k for k, ok in self.capabilities.items() if ok]
         last_err: Exception | None = None
         for _ in range(2):
             try:
-                ir, hr, co = await self.client.read_blocks(
-                    (IR_START, IR_COUNT), (HR_START, HR_COUNT), (CO_START, CO_COUNT)
+                ir, hr, co, *opt = await self.client.read(
+                    [(4, IR_START, IR_COUNT), (3, HR_START, HR_COUNT), (1, CO_START, CO_COUNT)],
+                    [OPTIONAL_BLOCKS[k] for k in opt_keys],
                 )
-                return parse(ir, hr, co)
+                return {**parse(ir, hr, co), **parse_optional(dict(zip(opt_keys, opt)))}
             except AirobotModbusError as err:
                 last_err = err
         raise UpdateFailed(f"Airobot read failed: {last_err}")

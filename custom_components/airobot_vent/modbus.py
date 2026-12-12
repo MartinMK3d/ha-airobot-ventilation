@@ -8,9 +8,21 @@ from __future__ import annotations
 import asyncio
 import struct
 
+# Pause between requests in one session; the datasheet asks for 100-500 ms.
+REQUEST_GAP = 0.1
+
 
 class AirobotModbusError(Exception):
     """Raised on communication or protocol errors."""
+
+
+class AirobotModbusException(AirobotModbusError):
+    """The unit answered with a Modbus exception (e.g. 02 = illegal address)."""
+
+    def __init__(self, fc: int, code: int) -> None:
+        super().__init__(f"modbus exception {code} for fc {fc}")
+        self.fc = fc
+        self.code = code
 
 
 class AirobotModbusClient:
@@ -33,11 +45,15 @@ class AirobotModbusClient:
         if tid != self._tid:
             raise AirobotModbusError(f"transaction id mismatch {tid} != {self._tid}")
         if body[0] & 0x80:
-            raise AirobotModbusError(f"modbus exception {body[1]} for fc {fc}")
+            raise AirobotModbusException(fc, body[1])
         return body
 
-    async def _session(self, ops):
-        """Run a list of (fc, body) ops in one TCP session; return bodies."""
+    async def _session(self, ops, optional_from: int | None = None):
+        """Run a list of (fc, body) ops in one TCP session; return bodies.
+
+        Ops from index ``optional_from`` on may fail with a Modbus exception:
+        their result is then None instead of aborting the whole session.
+        """
         async with self._lock:
             try:
                 reader, writer = await asyncio.wait_for(
@@ -47,8 +63,15 @@ class AirobotModbusClient:
                 raise AirobotModbusError(f"connect failed: {err}") from err
             try:
                 out = []
-                for fc, body in ops:
-                    out.append(await self._transact(reader, writer, fc, body))
+                for i, (fc, body) in enumerate(ops):
+                    if i:
+                        await asyncio.sleep(REQUEST_GAP)
+                    try:
+                        out.append(await self._transact(reader, writer, fc, body))
+                    except AirobotModbusException:
+                        if optional_from is None or i < optional_from:
+                            raise
+                        out.append(None)
                 return out
             except (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError) as err:
                 raise AirobotModbusError(f"io error: {err}") from err
@@ -68,15 +91,27 @@ class AirobotModbusClient:
         data = body[2:]
         return [(data[i // 8] >> (i % 8)) & 1 for i in range(count)]
 
-    async def read_blocks(self, ir: tuple[int, int], hr: tuple[int, int], co: tuple[int, int]):
-        b_ir, b_hr, b_co = await self._session(
-            [
-                (4, struct.pack(">HH", *ir)),
-                (3, struct.pack(">HH", *hr)),
-                (1, struct.pack(">HH", *co)),
-            ]
+    def _decode(self, fc: int, count: int, body: bytes | None):
+        if body is None:
+            return None
+        return self._bits(body, count) if fc in (1, 2) else self._regs(body, count)
+
+    async def read(self, required: list[tuple[int, int, int]], optional: list[tuple[int, int, int]] | None = None):
+        """Read (fc, start, count) blocks in one session.
+
+        Required blocks raise on any error; optional blocks give None when the
+        unit answers with a Modbus exception.
+        """
+        optional = optional or []
+        blocks = [*required, *optional]
+        bodies = await self._session(
+            [(fc, struct.pack(">HH", start, count)) for fc, start, count in blocks],
+            optional_from=len(required),
         )
-        return self._regs(b_ir, ir[1]), self._regs(b_hr, hr[1]), self._bits(b_co, co[1])
+        return [self._decode(fc, count, b) for (fc, _s, count), b in zip(blocks, bodies)]
+
+    async def read_blocks(self, ir: tuple[int, int], hr: tuple[int, int], co: tuple[int, int]):
+        return await self.read([(4, *ir), (3, *hr), (1, *co)])
 
     async def read_input(self, address: int, count: int) -> list[int]:
         (body,) = await self._session([(4, struct.pack(">HH", address, count))])

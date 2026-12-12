@@ -75,3 +75,32 @@ The coils mirror the bits of the flag registers: coil `4000 + n` = bit n of 2009
 | 4027 | 2014 b11 | Humidity boost enabled | found |
 | 4034 | 2015 b2 | Smart presence detection (CO₂ based) | found |
 | 4036 | 2015 b4 | Modbus TCP enabled | doc |
+
+## Datasheet of 12.11.2026
+
+Airobot's current *Ventilation Unit — Modbus* datasheet (12.11.2026) covers all models (L, L5, S1, S2, V3, V4, V6, V8) with one map. Compared with the 2023 document it adds the following. The integration probes the optional blocks at setup (a unit without one answers with exception 02; some older units answer a setpoint register with 0, so a setpoint must also be inside its range to count).
+
+| Reg | Description | Notes |
+|---|---|---|
+| 1026–1027 | Error bits extended | FILTER is 2048 (the 2023 document said 1048); new: EXCHEMPTY 4096, MODELEMPTY 8192, PRESSURESENSUP 16384, PRESSURESENSEXH 32768, ZONALVENTNOEXTCONNECTED 65536, CONFIGTYPENOTSELECT 131072, EXTSENSOR1 2^27, EXTSENSOR2 2^28, EXTNTC1 2^29, EXTNTC2 2^30, EXTWDRESET 2^31 |
+| 1034 | Heat-recovery efficiency | reads 0 while the bypass is open |
+| 1051 / 1052 | Supply / extract airflow, m³/h | constant-flow units only · probed |
+| 1100 | Reason code 0–19 | unit software 548+; read 1100–1106 in one request that stays inside the block · probed |
+| 1101–1102 | Reason detail (u32, low word first) | |
+| 1103 | Time until the state ends, s | |
+| 1104 | AUTO driver 0–11 | what sets the fan level in AUTO |
+| 1105 | Fan level the current mode asks for | |
+| 1106 | Lowest fan level cap in force (10 = none) | |
+| 2034 | VOC setpoint 150–500 (default 200) | probed |
+| 2064 | PM2.5 setpoint 10–500 (default 100) | probed |
+| 2084 | Temporary stop time, s | service only; not used |
+| coil 4003 | BYPASSON — automatic bypass | matches the *found* coil above |
+| coil 4006 | REBOOT | *Restart unit* button |
+| coil 4027 | HUMIDITYCONTROLENABLE | humidity setpoint control (entity key `humidity_boost`) |
+| coil 4030 / 4031 | VOC / PM2.5 setpoint control | created with the setpoints |
+
+Communication advice from the datasheet: timeout of at least 3000 ms, 100–500 ms between requests (the integration waits 100 ms), close the connection after each poll or keep one open.
+
+Reason codes: 0 starting, 1 fire alarm, 2 duct air above 50 °C, 3 setup not finished, 4 waiting for a sensor, 5 stopped by an error, 6 fan fault retry, 7 switched off, 8 disabled, 9 temporary stop, 10 fan check, 11 waiting for the damper, 12 test mode, 13 commissioning airflow, 14 stopped by frost protection, 15 short stop against condensation, 16 boost, 17 overpressure, 18 running below the requested level, 19 running at the requested level.
+
+AUTO drivers: 0 not in AUTO, 1 minimum level, 2 unit CO₂, 3 room CO₂ sensors, 4 humidity, 5 VOC, 6 PM2.5, 7 excess humidity, 8 bypass cooling, 9 humidifier minimum, 10 energy saving, 11 held by the maximum level.
