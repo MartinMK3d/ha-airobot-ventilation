@@ -58,7 +58,7 @@ entities:                # optional overrides
 The Airobot unit does not report its own power use over Modbus, so the integration has no power or energy sensor. The power tile on the card is optional and uses sensors you add yourself:
 
 - `power_sensor`: a power sensor in W, for example from a smart plug or an energy meter that the unit is connected to.
-- `cost_sensor`: a monetary sensor, for example this month's cost. You can make one from the plug's energy sensor with a *Utility meter* helper and a template sensor, or use the cost sensor that the Energy dashboard creates.
+- `cost_sensor`: a monetary sensor, for example this month's cost. You can make one from the plug's energy sensor with a *Utility meter* helper (monthly reset) and a template sensor that multiplies it by your electricity price.
 
 Set both under `entities:` with your own entity IDs. Without `power_sensor` the tile shows the fan level instead.
 
