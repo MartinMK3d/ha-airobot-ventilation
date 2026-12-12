@@ -6,7 +6,12 @@
         "data": {
           "host": "Aadress",
           "port": "Port",
-          "unit_id": "Modbus unit ID"
+          "unit_id": "Modbus unit ID",
+          "model": "Seadme mudel",
+          "heat_exchanger": "Soojusvaheti"
+        },
+        "data_description": {
+          "model": "Mudel on kirjas seadme andmesildil. Kõik mudelid kasutavad samu Modbusi registreid; lisavõimalused tuvastatakse automaatselt."
         }
       }
     },
@@ -15,6 +20,41 @@
     },
     "abort": {
       "already_configured": "Juba seadistatud"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Seade",
+        "data": {
+          "model": "Seadme mudel",
+          "heat_exchanger": "Soojusvaheti"
+        },
+        "data_description": {
+          "model": "Mudel on kirjas seadme andmesildil. Kõik mudelid kasutavad samu Modbusi registreid; lisavõimalused tuvastatakse automaatselt."
+        }
+      }
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "unknown": "Teadmata / puudub loetelust",
+        "l": "Airobot L",
+        "l5": "Airobot L5",
+        "s1": "Airobot S1",
+        "s2": "Airobot S2",
+        "v3": "Airobot V3",
+        "v4": "Airobot V4",
+        "v6": "Airobot V6",
+        "v8": "Airobot V8"
+      }
+    },
+    "heat_exchanger": {
+      "options": {
+        "hrv": "HRV – soojustagastus",
+        "erv": "ERV – soojus- ja niiskustagastus"
+      }
     }
   },
   "entity": {
@@ -90,6 +130,65 @@
       },
       "firmware": {
         "name": "Püsivara"
+      },
+      "supply_airflow": {
+        "name": "Sissepuhke õhuvool"
+      },
+      "extract_airflow": {
+        "name": "Väljatõmbe õhuvool"
+      },
+      "reason": {
+        "name": "Ventilatsiooni olek",
+        "state": {
+          "starting": "Käivitub",
+          "fire_alarm": "Tulekahjualarm",
+          "duct_overheat": "Kanaliõhk üle 50 °C",
+          "setup_incomplete": "Seadistus pooleli",
+          "waiting_for_sensor": "Ootab andurit",
+          "error": "Peatatud vea tõttu",
+          "fan_fault_retry": "Ventilaatori rike, uus katse",
+          "switched_off": "Välja lülitatud",
+          "disabled": "Keelatud",
+          "temporary_stop": "Ajutine peatus",
+          "fan_check": "Ventilaatorite test",
+          "damper_wait": "Ootab klappi",
+          "test_mode": "Testrežiim",
+          "commissioning": "Õhuvoolu kommisjoneerimine",
+          "frost_protection_stop": "Külmakaitse peatus",
+          "condensation_stop": "Lühipeatus kondensaadi vastu",
+          "boost": "Boost",
+          "overpressure": "Ülerõhk",
+          "limited": "Töötab alla soovitud taseme",
+          "running": "Töötab",
+          "other": "Muu"
+        }
+      },
+      "auto_driver": {
+        "name": "Automaatrežiimi juht",
+        "state": {
+          "none": "Pole automaatrežiimis",
+          "minimum_level": "Miinimumtase",
+          "co2_unit": "CO2 (seade)",
+          "co2_rooms": "CO2 (ruumiandurid)",
+          "humidity": "Niiskus",
+          "voc": "VOC",
+          "pm25": "PM2.5",
+          "excess_humidity": "Liigniiskus",
+          "bypass_cooling": "Möödaviigu jahutus",
+          "humidifier_minimum": "Niisuti miinimum",
+          "energy_saving": "Energiasääst",
+          "maximum_level": "Piiratud maksimumtasemega",
+          "other": "Muu"
+        }
+      },
+      "reason_timer_s": {
+        "name": "Oleku lõpuni"
+      },
+      "requested_fan_level": {
+        "name": "Soovitud tase"
+      },
+      "fan_level_cap": {
+        "name": "Taseme ülempiir"
       }
     },
     "binary_sensor": {
@@ -121,6 +220,12 @@
       },
       "target_co2": {
         "name": "CO2 sihtväärtus"
+      },
+      "target_voc": {
+        "name": "VOC sihtväärtus"
+      },
+      "target_pm25": {
+        "name": "PM2.5 sihtväärtus"
       },
       "fireplace_fan_level": {
         "name": "Kaminarežiimi tase"
@@ -158,7 +263,13 @@
         "name": "Kaminarežiim"
       },
       "humidity_boost": {
-        "name": "Niiskuse võimendus"
+        "name": "Niiskuse juhtimine"
+      },
+      "voc_control": {
+        "name": "VOC juhtimine"
+      },
+      "pm_control": {
+        "name": "PM2.5 juhtimine"
       },
       "presence_detection": {
         "name": "Nutikas kohalolu tuvastus"
@@ -173,6 +284,9 @@
     "button": {
       "filter_reset": {
         "name": "Nulli filtri taimer"
+      },
+      "restart": {
+        "name": "Taaskäivita seade"
       }
     }
   }

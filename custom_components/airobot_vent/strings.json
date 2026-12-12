@@ -6,7 +6,12 @@
         "data": {
           "host": "Host",
           "port": "Port",
-          "unit_id": "Modbus unit ID"
+          "unit_id": "Modbus unit ID",
+          "model": "Unit model",
+          "heat_exchanger": "Heat exchanger"
+        },
+        "data_description": {
+          "model": "The model is on the unit's identification plate. All models use the same Modbus registers; optional features are detected automatically."
         }
       }
     },
@@ -15,6 +20,41 @@
     },
     "abort": {
       "already_configured": "Already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Unit",
+        "data": {
+          "model": "Unit model",
+          "heat_exchanger": "Heat exchanger"
+        },
+        "data_description": {
+          "model": "The model is on the unit's identification plate. All models use the same Modbus registers; optional features are detected automatically."
+        }
+      }
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "unknown": "Unknown / not listed",
+        "l": "Airobot L",
+        "l5": "Airobot L5",
+        "s1": "Airobot S1",
+        "s2": "Airobot S2",
+        "v3": "Airobot V3",
+        "v4": "Airobot V4",
+        "v6": "Airobot V6",
+        "v8": "Airobot V8"
+      }
+    },
+    "heat_exchanger": {
+      "options": {
+        "hrv": "HRV – heat recovery",
+        "erv": "ERV – heat and moisture recovery"
+      }
     }
   },
   "entity": {
@@ -90,6 +130,65 @@
       },
       "firmware": {
         "name": "Firmware"
+      },
+      "supply_airflow": {
+        "name": "Supply airflow"
+      },
+      "extract_airflow": {
+        "name": "Extract airflow"
+      },
+      "reason": {
+        "name": "Ventilation status",
+        "state": {
+          "starting": "Starting",
+          "fire_alarm": "Fire alarm",
+          "duct_overheat": "Duct air above 50 °C",
+          "setup_incomplete": "Setup not finished",
+          "waiting_for_sensor": "Waiting for sensor",
+          "error": "Stopped by an error",
+          "fan_fault_retry": "Fan fault, retrying",
+          "switched_off": "Switched off",
+          "disabled": "Disabled",
+          "temporary_stop": "Temporary stop",
+          "fan_check": "Fan check",
+          "damper_wait": "Waiting for damper",
+          "test_mode": "Test mode",
+          "commissioning": "Commissioning airflow",
+          "frost_protection_stop": "Stopped by frost protection",
+          "condensation_stop": "Short stop against condensation",
+          "boost": "Boost",
+          "overpressure": "Overpressure",
+          "limited": "Running below requested level",
+          "running": "Running",
+          "other": "Other"
+        }
+      },
+      "auto_driver": {
+        "name": "Auto mode driver",
+        "state": {
+          "none": "Not in auto",
+          "minimum_level": "Minimum level",
+          "co2_unit": "CO2 (unit)",
+          "co2_rooms": "CO2 (room sensors)",
+          "humidity": "Humidity",
+          "voc": "VOC",
+          "pm25": "PM2.5",
+          "excess_humidity": "Excess humidity",
+          "bypass_cooling": "Bypass cooling",
+          "humidifier_minimum": "Humidifier minimum",
+          "energy_saving": "Energy saving",
+          "maximum_level": "Held at maximum level",
+          "other": "Other"
+        }
+      },
+      "reason_timer_s": {
+        "name": "Status time remaining"
+      },
+      "requested_fan_level": {
+        "name": "Requested fan level"
+      },
+      "fan_level_cap": {
+        "name": "Fan level cap"
       }
     },
     "binary_sensor": {
@@ -121,6 +220,12 @@
       },
       "target_co2": {
         "name": "Target CO2"
+      },
+      "target_voc": {
+        "name": "Target VOC"
+      },
+      "target_pm25": {
+        "name": "Target PM2.5"
       },
       "fireplace_fan_level": {
         "name": "Fireplace fan level"
@@ -158,7 +263,13 @@
         "name": "Fireplace mode"
       },
       "humidity_boost": {
-        "name": "Humidity boost"
+        "name": "Humidity control"
+      },
+      "voc_control": {
+        "name": "VOC control"
+      },
+      "pm_control": {
+        "name": "PM2.5 control"
       },
       "presence_detection": {
         "name": "Smart presence detection"
@@ -173,6 +284,9 @@
     "button": {
       "filter_reset": {
         "name": "Reset filter timer"
+      },
+      "restart": {
+        "name": "Restart unit"
       }
     }
   }

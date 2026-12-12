@@ -4,8 +4,16 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import CONF_HEAT_EXCHANGER, CONF_MODEL, DEFAULT_HEAT_EXCHANGER, DOMAIN, MODEL_UNKNOWN
 from .coordinator import AirobotCoordinator
+
+
+def model_name(options) -> str:
+    model = options.get(CONF_MODEL, MODEL_UNKNOWN)
+    exchanger = options.get(CONF_HEAT_EXCHANGER, DEFAULT_HEAT_EXCHANGER).upper()
+    if model == MODEL_UNKNOWN:
+        return f"Ventilation unit ({exchanger})"
+    return f"Airobot {model.upper()} {exchanger}"
 
 
 class AirobotEntity(CoordinatorEntity[AirobotCoordinator]):
@@ -21,7 +29,7 @@ class AirobotEntity(CoordinatorEntity[AirobotCoordinator]):
             identifiers={(DOMAIN, entry.unique_id)},
             name="Airobot",
             manufacturer="Airobot",
-            model="Ventilation unit",
+            model=model_name(entry.options),
             sw_version=str((coordinator.data or {}).get("firmware", "")),
             configuration_url=f"http://{coordinator.client.host}",
         )

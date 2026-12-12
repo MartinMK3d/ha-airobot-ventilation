@@ -4,14 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription, NumberMode
-from homeassistant.const import (
-    PERCENTAGE, EntityCategory, UnitOfTime,
-)
-
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import UNIT_PPM
-
+from .const import UNIT_PPM, UNIT_UG_M3
 from .entity import AirobotEntity
 
 
@@ -19,6 +15,7 @@ from .entity import AirobotEntity
 class AirobotNumberDescription(NumberEntityDescription):
     register: int
     scale: float = 1.0  # raw = value * scale
+    requires: str | None = None  # optional register block the unit must have
 
 
 N = AirobotNumberDescription
@@ -30,6 +27,10 @@ NUMBERS = (
       native_unit_of_measurement=PERCENTAGE, mode=NumberMode.SLIDER, icon="mdi:water-percent"),
     N(key="target_co2", register=2004, native_min_value=450, native_max_value=2000, native_step=50,
       native_unit_of_measurement=UNIT_PPM, mode=NumberMode.SLIDER, icon="mdi:molecule-co2"),
+    N(key="target_voc", register=2034, native_min_value=150, native_max_value=500, native_step=10,
+      mode=NumberMode.SLIDER, icon="mdi:chemical-weapon", requires="voc_target"),
+    N(key="target_pm25", register=2064, native_min_value=10, native_max_value=500, native_step=5,
+      native_unit_of_measurement=UNIT_UG_M3, mode=NumberMode.SLIDER, icon="mdi:blur", requires="pm_target"),
     N(key="auto_min_fan_level", register=2025, native_min_value=1, native_max_value=10, native_step=1,
       mode=NumberMode.BOX, icon="mdi:fan-chevron-down", entity_category=CFG),
     N(key="auto_max_fan_level", register=2023, native_min_value=1, native_max_value=10, native_step=1,
@@ -50,7 +51,8 @@ NUMBERS = (
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    async_add_entities(AirobotNumber(entry.runtime_data, d) for d in NUMBERS)
+    coordinator = entry.runtime_data
+    async_add_entities(AirobotNumber(coordinator, d) for d in NUMBERS if coordinator.has(d.requires))
 
 
 class AirobotNumber(AirobotEntity, NumberEntity):
@@ -62,8 +64,7 @@ class AirobotNumber(AirobotEntity, NumberEntity):
 
     @property
     def native_value(self):
-        raw_key = self._key
-        v = self.coordinator.data.get(raw_key)
+        v = self.coordinator.data.get(self._key)
         if v is None:
             return None
         # boost/fireplace timeouts are stored in seconds in coordinator data

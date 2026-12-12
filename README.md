@@ -1,14 +1,25 @@
 # Airobot Ventilation for Home Assistant
 
-Local, cloud-free Home Assistant integration for **Airobot heat-recovery ventilation units** over **Modbus TCP**.
+Local, cloud-free Home Assistant integration for **Airobot heat-recovery ventilation units** (L, L5, S1, S2, V3, V4, V6, V8) over **Modbus TCP**.
 
 > Not affiliated with Airobot. Home Assistant's built-in `airobot` integration is for the Airobot TE1 *thermostat*; this one is for the *ventilation units* and uses the domain `airobot_vent`, so both can run side by side.
 
 ## Features
 
-- **Sensors:** outdoor, supply, extract and exhaust air temperature and humidity, CO₂, VOC (and PM2.5 if fitted), heat-recovery efficiency, fan levels and RPM, filter time, operating hours, error flags and cloud connection.
-- **Controls:** auto/manual mode, manual fan level, boost and fireplace (overpressure) mode, ventilation on/off, humidity and CO₂ targets, boost and fireplace durations, filter interval and filter timer reset.
-- **Automatic mode settings** (same as the Airobot app): minimum and maximum fan level, minimum level when the summer bypass is open or humidity is high, humidity boost, smart presence detection, automatic summer bypass and smart preheat (beta).
+- **Sensors:** outdoor, supply, extract and exhaust air temperature and humidity, CO₂, VOC (and PM2.5 if fitted), heat-recovery efficiency, fan levels and RPM, filter time, operating and preheater hours, error flags and cloud connection.
+- **Controls:** auto/manual mode, manual fan level, boost and fireplace (overpressure) mode, ventilation on/off, humidity and CO₂ targets, boost and fireplace durations, filter interval, filter timer reset and unit restart (disabled by default).
+- **Automatic mode settings** (same as the Airobot app): minimum and maximum fan level, minimum level when the summer bypass is open or humidity is high, humidity control, smart presence detection, automatic summer bypass and smart preheat (beta).
+- **Model and heat exchanger** (HRV/ERV) are chosen at setup and can be changed later under *Configure*.
+- **Feature detection:** all models share one Modbus map (Airobot datasheet of 12.11.2026), but some registers depend on the unit's software and hardware. They are probed at setup, and their entities are only created when the unit has them:
+
+  | Registers | Entities | Units |
+  |---|---|---|
+  | 1051–1052 | Supply / extract airflow (m³/h) | Constant-flow units |
+  | 1100–1106 | Ventilation status, auto mode driver, status timer, requested level, level cap | Unit software 548+ |
+  | 2034 + coil 4030 | VOC target, VOC control | Units with VOC control |
+  | 2064 + coil 4031 | PM2.5 target, PM2.5 control | Units with PM2.5 control |
+
+  *Settings → Devices & services → Airobot Ventilation → ⋮ → Download diagnostics* shows what was detected.
 - **No dependencies:** a small built-in asyncio Modbus TCP client.
 - **Dashboard card** (`custom:airobot-vent-card`): an animated schematic of the unit with all four air streams, plus the main controls. See [Dashboard card](#dashboard-card).
 - Translations: English, Estonian.
@@ -36,7 +47,9 @@ Copy `custom_components/airobot_vent` to `<config>/custom_components/` and resta
 
 ### Set up
 
-*Settings → Devices & services → Add integration → Airobot Ventilation*, then enter the unit's IP address (port `502` and unit ID `1` are the defaults).
+*Settings → Devices & services → Add integration → Airobot Ventilation*, then enter the unit's IP address (port `502` and unit ID `1` are the defaults), the model from the identification plate and the heat exchanger type (HRV or ERV).
+
+Heat-recovery efficiency shows *unknown* while the bypass is open: the unit reports 0 then.
 
 ## Dashboard card
 
