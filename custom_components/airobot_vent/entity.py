@@ -13,7 +13,7 @@ def model_name(options) -> str:
     exchanger = options.get(CONF_HEAT_EXCHANGER, DEFAULT_HEAT_EXCHANGER).upper()
     if model == MODEL_UNKNOWN:
         return f"Ventilation unit ({exchanger})"
-    return f"Airobot {model} {exchanger}"
+    return f"Airobot {model.upper()} {exchanger}"
 
 
 class AirobotEntity(CoordinatorEntity[AirobotCoordinator]):

@@ -40,14 +40,14 @@
     "model": {
       "options": {
         "unknown": "Teadmata / puudub loetelust",
-        "L": "Airobot L",
-        "L5": "Airobot L5",
-        "S1": "Airobot S1",
-        "S2": "Airobot S2",
-        "V3": "Airobot V3",
-        "V4": "Airobot V4",
-        "V6": "Airobot V6",
-        "V8": "Airobot V8"
+        "l": "Airobot L",
+        "l5": "Airobot L5",
+        "s1": "Airobot S1",
+        "s2": "Airobot S2",
+        "v3": "Airobot V3",
+        "v4": "Airobot V4",
+        "v6": "Airobot V6",
+        "v8": "Airobot V8"
       }
     },
     "heat_exchanger": {

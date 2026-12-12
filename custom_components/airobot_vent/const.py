@@ -34,17 +34,18 @@ OPTIONAL_VALID_RANGE = {
 
 # Ventilation unit models. One Modbus map covers all of them (datasheet
 # 12.11.2026); the model is used for the device name, the maximum airflow and
-# the bypass type. max_airflow in m3/h (HRV), None = not known yet.
+# the bypass type. Keys are lower case (Home Assistant translation keys);
+# max_airflow in m3/h (HRV), None = not known yet.
 MODEL_UNKNOWN = "unknown"
 MODELS = {
-    "L": {"max_airflow": 250, "bypass": "partial"},
-    "L5": {"max_airflow": 500, "bypass": "partial"},
-    "S1": {"max_airflow": 396, "bypass": "full"},
-    "S2": {"max_airflow": 462, "bypass": "full"},
-    "V3": {"max_airflow": None, "bypass": "partial"},
-    "V4": {"max_airflow": None, "bypass": "full"},
-    "V6": {"max_airflow": None, "bypass": "full"},
-    "V8": {"max_airflow": None, "bypass": "full"},
+    "l": {"max_airflow": 250, "bypass": "partial"},
+    "l5": {"max_airflow": 500, "bypass": "partial"},
+    "s1": {"max_airflow": 396, "bypass": "full"},
+    "s2": {"max_airflow": 462, "bypass": "full"},
+    "v3": {"max_airflow": None, "bypass": "partial"},
+    "v4": {"max_airflow": None, "bypass": "full"},
+    "v6": {"max_airflow": None, "bypass": "full"},
+    "v8": {"max_airflow": None, "bypass": "full"},
 }
 MODEL_OPTIONS = [MODEL_UNKNOWN, *MODELS]
 HEAT_EXCHANGERS = ["hrv", "erv"]
