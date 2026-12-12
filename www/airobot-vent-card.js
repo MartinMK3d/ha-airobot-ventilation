@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.3.3";
+const CARD_VERSION = "0.3.4";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -192,8 +192,10 @@ class AirobotVentCard extends HTMLElement {
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   @media (max-width: 620px) {
     .eff { font-size: 46px; } .effl { font-size: 18px; }
-    .ports { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 4px 14px 14px; }
-    .pt { position: static; } .pt.extract, .pt.supply { text-align: right; } .pv { font-size: 1.3rem; }
+    .stage { padding: 22px 0; }
+    .pt.outside { left: 0; top: 0; } .pt.exhaust { left: 0; bottom: 0; }
+    .pt.extract { right: 0; top: 0; } .pt.supply { right: 0; bottom: 0; }
+    .pl { font-size: .6rem; letter-spacing: .2px; } .pv { font-size: 1.05rem; } .ps { font-size: .7rem; }
     #tFanS, #tFanE { display: none; } .kpis { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } .acts { grid-template-columns: 1fr 1fr; } }
 </style>
 <ha-card>
