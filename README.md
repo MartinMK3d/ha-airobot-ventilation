@@ -41,7 +41,7 @@ Copy `custom_components/airobot_vent` to `<config>/custom_components/` and resta
 ## Dashboard card
 
 1. Copy `www/airobot-vent-card.js` to `<config>/www/`.
-2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.3.0`, type *JavaScript module*. Raise `?v=` each time you replace the file.
+2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.3.1`, type *JavaScript module*. Raise `?v=` each time you replace the file.
 3. Add the card:
 
 ```yaml
@@ -53,16 +53,15 @@ entities:                # optional overrides
   cost_sensor: sensor.ventilation_cost_this_month  # monetary sensor
 ```
 
-### Unit picture
+### Unit drawing
 
-The schematic can show a front view of your unit behind the animated air flows, one picture for light themes and one for dark themes. No product pictures are included in this repository, because they belong to the manufacturer. Without a picture the card draws a plain rounded body instead.
+The schematic draws the unit's front panel as a vector graphic, with the animated air flows on top. It follows the light or dark theme and scales to any screen width.
 
-To use your own pictures, put them in `<config>/www/`. The defaults are `airobot-unit-light.webp` and `airobot-unit-dark.webp`. Use a straight front view cropped to the unit body, without the duct spigots, at an aspect ratio of about 1.52 : 1 (for example 1200 × 790 px). The card places the duct rows at about 25 % and 80 % of the picture height.
+If you would rather show your own picture of the unit, put it in `<config>/www/` and point the card to it. Use a straight front view cropped to the unit body, at an aspect ratio of about 1.52 : 1. The duct rows sit at about 25 % and 80 % of the height.
 
 ```yaml
-image_light: /local/airobot-unit-light.webp   # optional, these are the defaults
-image_dark: /local/airobot-unit-dark.webp
-# image: false                                # always use the plain body
+image_light: /local/my-unit-light.webp   # optional
+image_dark: /local/my-unit-dark.webp     # optional
 ```
 
 ## Entities

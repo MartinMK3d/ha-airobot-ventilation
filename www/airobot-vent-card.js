@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.3.0";
+const CARD_VERSION = "0.3.1";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -135,7 +135,12 @@ class AirobotVentCard extends HTMLElement {
   .ps { font-size: .82rem; color: var(--secondary-text-color); }
   .flow { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 2 16; stroke-width: 7; animation: dash var(--spd, 2s) linear infinite; opacity: .95; }
   .duct { fill: none; stroke-width: 16; stroke-linecap: round; opacity: .16; }
-  .fb { fill: var(--secondary-background-color, #f3f4f6); stroke: var(--divider-color, rgba(0,0,0,.12)); stroke-width: 1.5; }
+  svg { --u-top: #fdfdfe; --u-bot: #e9ecf0; --u-sh0: rgba(255,255,255,.7); --u-edge: rgba(0,0,0,.09); }
+  svg.dark { --u-top: #3b3f45; --u-bot: #1d1f23; --u-sh0: rgba(255,255,255,.08); --u-edge: rgba(255,255,255,.08); }
+  .bt { stop-color: var(--u-top); } .bb { stop-color: var(--u-bot); }
+  .sh0 { stop-color: var(--u-sh0); } .sh1 { stop-color: var(--u-sh0); stop-opacity: 0; }
+  .edge { fill: none; stroke: var(--u-edge); stroke-width: 1.5; }
+  .bl { stroke: rgba(255,255,255,.55); stroke-width: 2; fill: none; }
   .badge { fill: var(--card-background-color, #fff); fill-opacity: .9; stroke: var(--divider-color, rgba(0,0,0,.12)); stroke-width: 1.5; }
   .halo { paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-opacity: .85; stroke-width: 5px; stroke-linejoin: round; }
   .fan { transform-box: fill-box; transform-origin: center; animation: spin var(--fspd, 2s) linear infinite; }
@@ -258,7 +263,8 @@ class AirobotVentCard extends HTMLElement {
     const img = this.$("unitImg"), fb = this.$("bodyFb");
     const dark = !!this._hass?.themes?.darkMode;
     const c = this._config;
-    const href = c.image === false ? "" : (dark ? (c.image_dark || c.image || "/local/airobot-unit-dark.webp") : (c.image_light || c.image || "/local/airobot-unit-light.webp"));
+    this.$("svg").classList.toggle("dark", dark);
+    const href = c.image === false ? "" : (dark ? (c.image_dark || c.image || "") : (c.image_light || c.image || ""));
     if (href === this._imgHref) return;
     this._imgHref = href;
     if (!href) { img.style.display = "none"; fb.style.display = ""; return; }
@@ -271,13 +277,18 @@ class AirobotVentCard extends HTMLElement {
 
   _svg() {
     // viewBox 1000 x 440. Left = outdoors, right = house. Unit picture in the middle
-    // (x 255..745, y 59..382, aspect 1.52); duct rows at the unit's spigots (y 139 / 319).
+    // (x 255..745, y 59..382, aspect 1.52), drawn as a vector front panel; duct rows at the unit's spigots (y 139 / 319).
     return `
 <svg viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg" id="svg">
   <defs>
     <linearGradient id="gFresh" x1="0" x2="1"><stop offset="0" id="gF0"/><stop offset="1" id="gF1"/></linearGradient>
     <linearGradient id="gStale" x1="1" x2="0"><stop offset="0" id="gS0"/><stop offset="1" id="gS1"/></linearGradient>
     <filter id="sh" x="-15%" y="-15%" width="130%" height="135%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".16"/></filter>
+    <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bt"/><stop offset="1" class="bb"/></linearGradient>
+    <linearGradient id="gSheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="sh0"/><stop offset=".55" class="sh1"/></linearGradient>
+    <linearGradient id="gBlueL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fc8ff"/><stop offset="1" stop-color="#1e88ff"/></linearGradient>
+    <linearGradient id="gBlueR" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fc8ff"/><stop offset="1" stop-color="#1e88ff"/></linearGradient>
+    <clipPath id="cBody"><rect x="255" y="59" width="490" height="323" rx="16"/></clipPath>
   </defs>
 
   <!-- ducts outside the unit -->
@@ -286,10 +297,20 @@ class AirobotVentCard extends HTMLElement {
   <path class="duct" id="dStaleA" d="M960 139 H738"/>
   <path class="duct" id="dFreshB" d="M960 319 H738"/>
 
-  <!-- unit: product picture, plain rounded body as fallback -->
+  <!-- unit: vector drawing of the front panel; an optional picture replaces it -->
   <g filter="url(#sh)">
-    <rect id="bodyFb" x="255" y="59" width="490" height="323" rx="20" class="fb" style="display:none"/>
-    <image id="unitImg" x="255" y="59" width="490" height="323" preserveAspectRatio="xMidYMid meet"/>
+    <g id="bodyFb">
+      <rect x="255" y="59" width="490" height="323" rx="16" fill="url(#gBody)"/>
+      <g clip-path="url(#cBody)">
+        <rect x="255" y="59" width="490" height="323" fill="url(#gSheen)"/>
+        <path d="M255 290 L255 382 L352 382 Z" fill="url(#gBlueL)"/>
+        <path d="M745 290 L745 382 L648 382 Z" fill="url(#gBlueR)"/>
+        <path d="M255 290 L352 382" class="bl"/>
+        <path d="M745 290 L648 382" class="bl"/>
+      </g>
+      <rect x="255.75" y="59.75" width="488.5" height="321.5" rx="15.5" class="edge"/>
+    </g>
+    <image id="unitImg" x="255" y="59" width="490" height="323" preserveAspectRatio="xMidYMid meet" style="display:none"/>
   </g>
 
   <!-- animated flows across the unit -->
