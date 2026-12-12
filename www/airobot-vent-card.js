@@ -1,5 +1,5 @@
-/* Airobot ventilation card – schematic + controls. v0.1.0 */
-const CARD_VERSION = "0.2.0";
+/* Airobot ventilation card – schematic + controls. */
+const CARD_VERSION = "0.3.0";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -119,14 +119,12 @@ class AirobotVentCard extends HTMLElement {
   .chip.bad { background: color-mix(in srgb, #ef4444 22%, transparent); color: #dc2626; }
   .chip.accent { background: color-mix(in srgb, var(--primary-color) 20%, transparent); color: var(--primary-color); }
   .chip ha-icon { --mdc-icon-size: 16px; }
-  .stage { position: relative; border-radius: calc(var(--ac-radius) - 4px); overflow: hidden;
-           background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--primary-color) 10%, transparent), transparent 70%),
-                       color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
+  .stage { position: relative; }
   svg { display: block; width: 100%; height: auto; }
   .lbl { font: 600 13px var(--ha-font-family-body, sans-serif); fill: var(--secondary-text-color); letter-spacing: .3px; text-transform: uppercase; }
   .val { font: 700 26px var(--ha-font-family-body, sans-serif); fill: var(--primary-text-color); }
   .sub { font: 500 14px var(--ha-font-family-body, sans-serif); fill: var(--secondary-text-color); }
-  .eff { font: 800 30px var(--ha-font-family-body, sans-serif); fill: var(--primary-text-color); }
+  .eff { font: 800 28px var(--ha-font-family-body, sans-serif); fill: var(--primary-text-color); }
   .effl { font: 600 11px var(--ha-font-family-body, sans-serif); fill: var(--secondary-text-color); letter-spacing: .4px; text-transform: uppercase; }
   .ports { position: absolute; inset: 0; pointer-events: none; }
   .pt { position: absolute; pointer-events: auto; cursor: pointer; line-height: 1.15; }
@@ -135,8 +133,11 @@ class AirobotVentCard extends HTMLElement {
   .pl { font-size: .72rem; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--secondary-text-color); }
   .pv { font-size: 1.55rem; font-weight: 700; }
   .ps { font-size: .82rem; color: var(--secondary-text-color); }
-  .flow { fill: none; stroke-linecap: round; stroke-dasharray: 2 16; stroke-width: 6; animation: dash var(--spd, 2s) linear infinite; opacity: .95; }
-  .duct { fill: none; stroke-width: 22; stroke-linecap: round; opacity: .18; }
+  .flow { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 2 16; stroke-width: 7; animation: dash var(--spd, 2s) linear infinite; opacity: .95; }
+  .duct { fill: none; stroke-width: 16; stroke-linecap: round; opacity: .16; }
+  .fb { fill: var(--secondary-background-color, #f3f4f6); stroke: var(--divider-color, rgba(0,0,0,.12)); stroke-width: 1.5; }
+  .badge { fill: var(--card-background-color, #fff); fill-opacity: .9; stroke: var(--divider-color, rgba(0,0,0,.12)); stroke-width: 1.5; }
+  .halo { paint-order: stroke; stroke: var(--card-background-color, #fff); stroke-opacity: .85; stroke-width: 5px; stroke-linejoin: round; }
   .fan { transform-box: fill-box; transform-origin: center; animation: spin var(--fspd, 2s) linear infinite; }
   .paused .flow, .paused .fan { animation-play-state: paused; }
   @keyframes dash { to { stroke-dashoffset: -36; } }
@@ -253,68 +254,66 @@ class AirobotVentCard extends HTMLElement {
     this._call("number", "set_value", "manual_level", { value: i });
   }
 
+  _unitImage() {
+    const img = this.$("unitImg"), fb = this.$("bodyFb");
+    const dark = !!this._hass?.themes?.darkMode;
+    const c = this._config;
+    const href = c.image === false ? "" : (dark ? (c.image_dark || c.image || "/local/airobot-unit-dark.webp") : (c.image_light || c.image || "/local/airobot-unit-light.webp"));
+    if (href === this._imgHref) return;
+    this._imgHref = href;
+    if (!href) { img.style.display = "none"; fb.style.display = ""; return; }
+    img.onload = () => { img.style.display = ""; fb.style.display = "none"; };
+    img.onerror = () => { img.style.display = "none"; fb.style.display = ""; };
+    img.setAttribute("href", href);
+  }
+
   _paintRange(el) { const p = ((el.value - el.min) / (el.max - el.min)) * 100; el.style.setProperty("--p", `${p}%`); }
 
   _svg() {
-    // viewBox 1000 x 440. Left = outdoors, right = house. Unit body in the middle.
+    // viewBox 1000 x 440. Left = outdoors, right = house. Unit picture in the middle
+    // (x 255..745, y 59..382, aspect 1.52); duct rows at the unit's spigots (y 139 / 319).
     return `
 <svg viewBox="0 0 1000 440" xmlns="http://www.w3.org/2000/svg" id="svg">
   <defs>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="var(--card-background-color, #fff)" stop-opacity=".95"/>
-      <stop offset="1" stop-color="var(--card-background-color, #fff)" stop-opacity=".75"/>
-    </linearGradient>
     <linearGradient id="gFresh" x1="0" x2="1"><stop offset="0" id="gF0"/><stop offset="1" id="gF1"/></linearGradient>
     <linearGradient id="gStale" x1="1" x2="0"><stop offset="0" id="gS0"/><stop offset="1" id="gS1"/></linearGradient>
-    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-opacity=".18"/></filter>
-    <pattern id="fins" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <line x1="0" y1="0" x2="0" y2="8" stroke="currentColor" stroke-width="1.2" opacity=".25"/>
-    </pattern>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="135%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".16"/></filter>
   </defs>
-  <!-- wall / house hint -->
-  <rect x="150" y="20" width="10" height="400" rx="5" fill="var(--secondary-text-color)" opacity=".12"/>
-  <rect x="840" y="20" width="10" height="400" rx="5" fill="var(--secondary-text-color)" opacity=".12"/>
-  <text transform="translate(146 220) rotate(-90)" class="effl" text-anchor="middle" id="tOutdoors"></text>
-  <text transform="translate(864 220) rotate(90)" class="effl" text-anchor="middle" id="tHouse"></text>
 
-  <!-- ducts (background) -->
-  <path class="duct" id="dFreshA" d="M40 120 H360 L500 220"/>
-  <path class="duct" id="dFreshB" d="M500 220 L640 320 H960"/>
-  <path class="duct" id="dStaleA" d="M960 120 H640 L500 220"/>
-  <path class="duct" id="dStaleB" d="M500 220 L360 320 H40"/>
+  <!-- ducts outside the unit -->
+  <path class="duct" id="dFreshA" d="M40 139 H262"/>
+  <path class="duct" id="dStaleB" d="M40 319 H262"/>
+  <path class="duct" id="dStaleA" d="M960 139 H738"/>
+  <path class="duct" id="dFreshB" d="M960 319 H738"/>
 
-  <!-- unit body -->
+  <!-- unit: product picture, plain rounded body as fallback -->
   <g filter="url(#sh)">
-    <rect x="250" y="44" width="500" height="352" rx="34" fill="url(#body)" stroke="var(--divider-color, rgba(0,0,0,.12))" stroke-width="2"/>
+    <rect id="bodyFb" x="255" y="59" width="490" height="323" rx="20" class="fb" style="display:none"/>
+    <image id="unitImg" x="255" y="59" width="490" height="323" preserveAspectRatio="xMidYMid meet"/>
   </g>
-  <text x="500" y="76" class="effl" text-anchor="middle">AIROBOT</text>
 
-  <!-- animated flows -->
-  <path class="flow" id="fFresh" d="M40 120 H360 L500 220 L640 320 H960" stroke="url(#gFresh)"/>
-  <path class="flow" id="fStale" d="M960 120 H640 L500 220 L360 320 H40" stroke="url(#gStale)"/>
+  <!-- animated flows across the unit -->
+  <path class="flow" id="fFresh" d="M40 139 H380 L620 319 H960" stroke="url(#gFresh)"/>
+  <path class="flow" id="fStale" d="M960 139 H620 L380 319 H40" stroke="url(#gStale)"/>
 
-  <!-- heat exchanger -->
-  <g style="color: var(--primary-text-color)">
-    <polygon points="500,150 590,220 500,290 410,220" fill="var(--card-background-color,#fff)" stroke="var(--primary-text-color)" stroke-opacity=".35" stroke-width="2"/>
-    <polygon points="500,150 590,220 500,290 410,220" fill="url(#fins)"/>
+  <!-- heat exchanger: efficiency badge where the flows cross -->
+  <g class="port" data-e="efficiency">
+    <circle cx="500" cy="229" r="44" class="badge"/>
+    <text x="500" y="231" class="eff" text-anchor="middle" dominant-baseline="middle" id="tEff">–</text>
   </g>
-  <text x="500" y="226" class="eff" text-anchor="middle" dominant-baseline="middle" id="tEff">–</text>
-  <text x="500" y="312" class="effl" text-anchor="middle" id="tEffL"></text>
+  <text x="500" y="298" class="effl halo" text-anchor="middle" id="tEffL"></text>
 
   <!-- fans -->
-  <g transform="translate(700 320)" class="port" data-e="supply_rpm">
-    <circle r="30" fill="var(--card-background-color,#fff)" stroke="var(--primary-text-color)" stroke-opacity=".25" stroke-width="2"/>
-    <g class="fan" id="fanS"><path d="M0-22 C10-18 8-6 0 0 C-8-6 -10-18 0-22Z M19 11 C12 19 1 14 0 0 C9 2 18 4 19 11Z M-19 11 C-18 4 -9 2 0 0 C-1 14 -12 19 -19 11Z" fill="var(--primary-color)"/></g>
-    <circle r="4" fill="var(--card-background-color,#fff)"/>
-    <text y="-42" class="sub" text-anchor="middle" id="tFanS"></text>
+  <g transform="translate(668 319)" class="port" data-e="supply_rpm">
+    <circle r="25" class="badge"/>
+    <g class="fan" id="fanS"><path d="M0-18 C8-15 7-5 0 0 C-7-5 -8-15 0-18Z M16 9 C10 16 1 12 0 0 C8 2 15 3 16 9Z M-16 9 C-15 3 -8 2 0 0 C-1 12 -10 16 -16 9Z" fill="var(--primary-color)"/></g>
+    <text y="-36" class="sub halo" text-anchor="middle" id="tFanS"></text>
   </g>
-  <g transform="translate(300 320)" class="port" data-e="extract_rpm">
-    <circle r="30" fill="var(--card-background-color,#fff)" stroke="var(--primary-text-color)" stroke-opacity=".25" stroke-width="2"/>
-    <g class="fan" id="fanE"><path d="M0-22 C10-18 8-6 0 0 C-8-6 -10-18 0-22Z M19 11 C12 19 1 14 0 0 C9 2 18 4 19 11Z M-19 11 C-18 4 -9 2 0 0 C-1 14 -12 19 -19 11Z" fill="var(--secondary-text-color)"/></g>
-    <circle r="4" fill="var(--card-background-color,#fff)"/>
-    <text y="-42" class="sub" text-anchor="middle" id="tFanE"></text>
+  <g transform="translate(332 319)" class="port" data-e="extract_rpm">
+    <circle r="25" class="badge"/>
+    <g class="fan" id="fanE"><path d="M0-18 C8-15 7-5 0 0 C-7-5 -8-15 0-18Z M16 9 C10 16 1 12 0 0 C8 2 15 3 16 9Z M-16 9 C-15 3 -8 2 0 0 C-1 12 -10 16 -16 9Z" fill="var(--secondary-text-color)"/></g>
+    <text y="-36" class="sub halo" text-anchor="middle" id="tFanE"></text>
   </g>
-
 </svg>`;
   }
 
@@ -339,7 +338,7 @@ class AirobotVentCard extends HTMLElement {
       const rh = this._num(`${k}_rh`);
       $(`s_${k}`).textContent = rh === null ? "" : `💧 ${this._fmt(rh, 0)} %`;
     }
-    $("tOutdoors").textContent = t("outdoors"); $("tHouse").textContent = t("house");
+    this._unitImage();
     $("gF0").setAttribute("stop-color", tempColor(T.outside)); $("gF1").setAttribute("stop-color", tempColor(T.supply));
     $("gS0").setAttribute("stop-color", tempColor(T.extract)); $("gS1").setAttribute("stop-color", tempColor(T.exhaust));
     $("dFreshA").setAttribute("stroke", tempColor(T.outside)); $("dFreshB").setAttribute("stroke", tempColor(T.supply));
