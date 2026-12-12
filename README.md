@@ -41,7 +41,7 @@ Copy `custom_components/airobot_vent` to `<config>/custom_components/` and resta
 ## Dashboard card
 
 1. Copy `www/airobot-vent-card.js` to `<config>/www/`.
-2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.3.6`, type *JavaScript module*. Raise `?v=` each time you replace the file.
+2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.5.1`, type *JavaScript module*. Raise `?v=` each time you replace the file.
 3. Add the card:
 
 ```yaml
@@ -51,6 +51,28 @@ language: en             # en / et, default: HA language
 entities:                # optional overrides
   power_sensor: sensor.ventilation_plug_power      # optional, see below
   cost_sensor: sensor.ventilation_cost_this_month  # optional, see below
+```
+
+### Layouts and themes
+
+The card has three layouts. The two wall-screen layouts keep a 16:9 shape and scale with the card width, so they suit a wall tablet or a kiosk screen; put them in a *Panel* view to fill the screen. On narrow screens they stack.
+
+| `layout` | What it shows |
+|---|---|
+| `schematic` (default) | Unit drawing with animated air flows, readings, controls |
+| `panel` | Large fan-level dial with +/-, Auto / Low / Normal / High, air quality summary, CO₂ / humidity / room temperature, Boost / Fireplace / Pause |
+| `display` | Clock and date, status line, tiles for indoor, outdoor, CO₂, humidity, VOC and heat recovery (or PM2.5), electricity price for the next 24 h |
+
+```yaml
+type: custom:airobot-vent-card
+layout: display        # schematic / panel / display
+theme: dark            # auto (follow HA) / light / dark
+aspect: 16/9           # wall layouts: 16/9, 16/10, 4/3 or auto
+presets: { low: 2, normal: 5, high: 8 }   # panel layout buttons
+entities:
+  weather: weather.home                          # display: outdoor conditions and today's min/max
+  price_sensor: sensor.nordpool_kwh_ee_eur_3_10_0  # display: Nord Pool sensor with raw_today / raw_tomorrow
+  pm25: sensor.airobot_pm25                      # shown instead of heat recovery when present
 ```
 
 ### Power use and cost (optional)

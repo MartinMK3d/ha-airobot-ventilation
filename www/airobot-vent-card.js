@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.3.6";
+const CARD_VERSION = "0.5.1";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -29,6 +29,10 @@ const DEFAULTS = (p) => ({
   filter_reset: `button.${p}_reset_filter_timer`,
   power_sensor: null,
   cost_sensor: null,
+  voc: `sensor.${p}_voc_index`,
+  pm25: `sensor.${p}_pm25`,
+  weather: null,
+  price_sensor: null,
 });
 
 const I18N = {
@@ -41,6 +45,13 @@ const I18N = {
     reset_confirm: "Kas filter on vahetatud? Taimer nullitakse.", fault: "Rike", house: "Majja",
     outdoors: "Õue", rooms: "Tubadest", fan_in: "Sissepuhe", fan_out: "Väljatõmme", power: "Elektrikulu", month: "see kuu",
     auto_hint: "Automaatrežiimis juhib seade taset CO₂ ja niiskuse järgi",
+    aq_is: "Õhukvaliteet on", aq_good: "hea", aq_mod: "mõõdukas", aq_bad: "halb", room_temp: "Toaõhk",
+    target: "siht", low: "Madal", normal: "Normaalne", high: "Kõrge", pause: "Paus", resume: "Jätka",
+    pause_confirm: "Peatada ventilatsioon?", recovery: "Soojustagastus", filter_ok_short: "korras", filter_due_short: "vahetada",
+    level_word: "tase", all_ok: "Kõik on korras", outdoor: "Väljas", indoor: "Sees", voc: "VOC indeks", pm25: "PM2.5",
+    price_now: "Elekter praegu", next24: "järgmised 24 h", cheapest: "Odavaim", avg24: "24 h keskmine", now: "nüüd",
+    typical: "tavaline", good: "Hea", moderate: "Mõõdukas", poor: "Halb", issues: "Vajab tähelepanu",
+    home: "Kodu", today: "täna", cents_kwh: "s/kWh", cents: "s",
   },
   en: {
     title: "Ventilation", outside: "Outdoor air", supply: "Supply", extract: "Extract",
@@ -51,6 +62,13 @@ const I18N = {
     reset_confirm: "Has the filter been replaced? The timer will be reset.", fault: "Fault", house: "To house",
     outdoors: "Outdoors", rooms: "From rooms", fan_in: "Supply", fan_out: "Extract", power: "Power use", month: "this month",
     auto_hint: "In auto mode the unit sets the level from CO₂ and humidity",
+    aq_is: "Air quality is", aq_good: "good", aq_mod: "moderate", aq_bad: "poor", room_temp: "Room air",
+    target: "target", low: "Low", normal: "Normal", high: "High", pause: "Pause", resume: "Resume",
+    pause_confirm: "Stop the ventilation?", recovery: "Heat recovery", filter_ok_short: "OK", filter_due_short: "replace",
+    level_word: "level", all_ok: "All good", outdoor: "Outdoors", indoor: "Indoors", voc: "VOC index", pm25: "PM2.5",
+    price_now: "Electricity now", next24: "next 24 h", cheapest: "Cheapest", avg24: "24 h average", now: "now",
+    typical: "typical", good: "Good", moderate: "Moderate", poor: "Poor", issues: "Needs attention",
+    home: "Home", today: "today", cents_kwh: "c/kWh", cents: "c",
   },
 };
 
@@ -85,6 +103,29 @@ class AirobotVentCard extends HTMLElement {
     this._update();
   }
 
+  _isDark() { const t = this._config.theme; return t === "dark" || (t !== "light" && !!this._hass?.themes?.darkMode); }
+  _layout() { return ["panel", "display"].includes(this._config.layout) ? this._config.layout : "schematic"; }
+  _build() {
+    const l = this._layout();
+    if (l === "panel") this._buildPanel(); else if (l === "display") this._buildDisplay(); else this._buildSchematic();
+  }
+  _update() {
+    const l = this._layout();
+    if (l === "panel") this._updatePanel(); else if (l === "display") this._updateDisplay(); else this._updateSchematic();
+    this._applyTheme();
+  }
+  _applyTheme() {
+    const t = this._config.theme;
+    const dark = this._isDark();
+    const host = this._root?.host || this;
+    host.toggleAttribute("dark", dark);
+    host.setAttribute("theme", t === "light" || t === "dark" ? t : "auto");
+  }
+  connectedCallback() {
+    if (!this._clock) this._clock = setInterval(() => { if (this._built && this._layout() !== "schematic") this._update(); }, 20000);
+  }
+  disconnectedCallback() { clearInterval(this._clock); this._clock = null; }
+
   _t(k) {
     const lang = this._config.language || (this._hass?.locale?.language || this._hass?.language || "en").slice(0, 2);
     return (I18N[lang] || I18N.en)[k] || I18N.en[k] || k;
@@ -92,7 +133,7 @@ class AirobotVentCard extends HTMLElement {
   _st(key) { const id = this._config.entities[key]; return id ? this._hass.states[id] : undefined; }
   _num(key) { const s = this._st(key); if (!s) return null; const v = parseFloat(s.state); return isNaN(v) ? null : v; }
   _on(key) { return this._st(key)?.state === "on"; }
-  _fmt(v, d = 1) { return v === null ? "–" : v.toLocaleString(this._hass?.locale?.language || "et", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  _fmt(v, d = 1) { return v === null || v === undefined || isNaN(v) ? "–" : v.toLocaleString(this._config.language || this._hass?.locale?.language || "et", { minimumFractionDigits: d, maximumFractionDigits: d }); }
   _call(domain, service, key, data = {}) {
     const entity_id = this._config.entities[key];
     if (!entity_id || !this._hass.states[entity_id]) return;
@@ -104,7 +145,7 @@ class AirobotVentCard extends HTMLElement {
     this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
   }
 
-  _build() {
+  _buildSchematic() {
     const root = this.attachShadow ? (this.shadowRoot || this.attachShadow({ mode: "open" })) : this;
     root.innerHTML = `
 <style>
@@ -264,7 +305,7 @@ class AirobotVentCard extends HTMLElement {
 
   _unitImage() {
     const img = this.$("unitImg"), fb = this.$("bodyFb");
-    const dark = !!this._hass?.themes?.darkMode;
+    const dark = this._isDark();
     const c = this._config;
     this.$("svg").classList.toggle("dark", dark);
     const href = c.image === false ? "" : (dark ? (c.image_dark || c.image || "") : (c.image_light || c.image || ""));
@@ -352,7 +393,7 @@ class AirobotVentCard extends HTMLElement {
     </g>`;
   }
 
-  _update() {
+  _updateSchematic() {
     if (!this._hass || !this.$) return;
     const $ = this.$, t = (k) => this._t(k);
     $("title").textContent = this._config.title || t("title");
@@ -447,6 +488,412 @@ class AirobotVentCard extends HTMLElement {
     $("freset").textContent = t("reset");
   }
 }
+
+
+/* ---------- shared look for the panel and display layouts ---------- */
+const V_THEME_CSS = `
+  :host { --v-bg: var(--ha-card-background, var(--card-background-color, #fff)); --v-fg: var(--primary-text-color); --v-fg2: var(--secondary-text-color);
+          --v-surf: color-mix(in srgb, var(--primary-text-color) 5%, transparent); --v-surf2: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
+          --v-line: var(--divider-color, rgba(0,0,0,.08)); --v-acc: #2f8cff; --v-good: #16a34a; --v-mod: #ca8a04; --v-bad: #dc2626; --v-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  :host([dark]) { --v-good: #4ade80; --v-mod: #facc15; --v-bad: #f87171; }
+  :host([theme=light]) { --v-bg: #f3f5f8; --v-fg: #0f172a; --v-fg2: #64748b; --v-surf: #ffffff; --v-surf2: #e9edf2; --v-line: rgba(15,23,42,.07); --v-shadow: 0 1px 3px rgba(15,23,42,.07); }
+  :host([theme=dark]) { --v-bg: #141c2a; --v-fg: #f1f5f9; --v-fg2: #94a3b8; --v-surf: #1c2638; --v-surf2: #263247; --v-line: rgba(255,255,255,.06); --v-shadow: none; }
+  ha-card { display: block; background: var(--v-bg); color: var(--v-fg); overflow: hidden; container-type: inline-size; font-family: var(--ha-font-family-body, inherit); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .tile { background: var(--v-surf); border-radius: 14px; box-shadow: var(--v-shadow); }
+  .lbl { font-size: .8rem; color: var(--v-fg2); }
+  .g { color: var(--v-good); } .m { color: var(--v-mod); } .b { color: var(--v-bad); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 9px; background: var(--v-surf2); font-size: .78rem; white-space: nowrap; }
+  .pill ha-icon { --mdc-icon-size: 15px; } .pill b { white-space: nowrap; }
+`;
+
+function aqClass(co2, rh, tco2) {
+  let c = 0;
+  if (co2 !== null) c = Math.max(c, co2 <= Math.max(800, tco2 || 0) ? 0 : co2 <= 1200 ? 1 : 2);
+  if (rh !== null) c = Math.max(c, rh >= 30 && rh <= 60 ? 0 : rh >= 25 && rh <= 70 ? 1 : 2);
+  return c;
+}
+const CLS = ["g", "m", "b"];
+const WX_ET = { "clear-night": "selge", cloudy: "pilves", exceptional: "erakordne", fog: "udu", hail: "rahe", lightning: "äike", "lightning-rainy": "äike ja vihm", partlycloudy: "vahelduv pilvisus", pouring: "paduvihm", rainy: "vihm", snowy: "lumi", "snowy-rainy": "lörts", sunny: "päikseline", windy: "tuuline", "windy-variant": "tuuline" };
+
+Object.assign(AirobotVentCard.prototype, {
+  _time() {
+    const d = new Date();
+    const h12 = this._hass?.locale?.time_format === "12";
+    return d.toLocaleTimeString(this._config.language || this._hass?.locale?.language || "et", { hour: "2-digit", minute: "2-digit", hour12: h12 });
+  },
+
+  /* ---------------- panel layout ---------------- */
+  _buildPanel() {
+    const root = this.shadowRoot || this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+<style>${V_THEME_CSS}
+  /* Scales with the card width: 1em = 1/56 of the width, aspect ratio of a wall screen (16:9 by default). */
+  .wrap { box-sizing: border-box; aspect-ratio: var(--ar, 16 / 9); font-size: calc(100cqw / 56); padding: 2.2em 2.6em 2.4em;
+          display: grid; grid-template-rows: auto 1fr; gap: 1.2em; }
+  .top { display: flex; align-items: center; gap: .8em; }
+  .ttl { font-weight: 600; font-size: 1.15em; flex: 1; }
+  .clock { font-size: 1.9em; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .main { display: grid; grid-template-columns: 1fr 1.4fr; gap: 2.2em; align-items: center; min-height: 0; }
+  .left { display: flex; flex-direction: column; align-items: center; gap: 1.6em; }
+  .orb { position: relative; width: 15.5em; height: 15.5em; border-radius: 50%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center;
+         background: radial-gradient(circle at 50% 42%, #5fb4ff 0%, #1f7bff 45%, #0b4fd6 78%, #083a9e 100%);
+         box-shadow: 0 0 calc(1.2em + var(--glow, .4) * 3em) calc(var(--glow, .4) * .7em) rgba(47,140,255,.55), inset 0 -.7em 2em rgba(0,0,0,.25), inset 0 .5em 1.3em rgba(255,255,255,.25);
+         color: #fff; transition: box-shadow .6s; }
+  :host([theme=light]) .orb, :host(:not([dark])[theme=auto]) .orb { box-shadow: 0 .7em 2em rgba(31,123,255,.35), inset 0 -.7em 2em rgba(0,0,0,.2), inset 0 .5em 1.3em rgba(255,255,255,.3); }
+  .orb.off { background: radial-gradient(circle at 50% 42%, #94a3b8, #64748b 60%, #475569); box-shadow: none; }
+  .onum { font-size: 5.6em; font-weight: 300; line-height: 1; }
+  .ob { width: 2.9em; height: 2.9em; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 1.15em; display: grid; place-items: center; }
+  .ob span { font-size: 1.6em; line-height: 1; }
+  .ob:active { transform: scale(.94); }
+  .osub { position: absolute; bottom: 2.4em; left: 0; right: 0; text-align: center; font-size: .78em; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+  .seg { display: grid; grid-template-columns: repeat(4, auto); gap: .3em; padding: .3em; border-radius: .9em; background: var(--v-surf); width: 100%; box-shadow: var(--v-shadow); box-sizing: border-box; }
+  .seg button { padding: .75em .55em; border-radius: .65em; font-size: .92em; color: var(--v-fg2); white-space: nowrap; }
+  .seg button.on { background: var(--v-surf2); color: var(--v-fg); font-weight: 600; }
+  :host([theme=light]) .seg button.on, :host(:not([dark])[theme=auto]) .seg button.on { background: var(--v-acc); color: #fff; }
+  .right { display: flex; flex-direction: column; gap: 1.3em; min-width: 0; }
+  .aq { font-size: 2.5em; font-weight: 400; line-height: 1.1; cursor: pointer; }
+  .aq b { font-weight: 500; }
+  .aqs { color: var(--v-fg2); font-size: 1.05em; margin-top: -.8em; }
+  .mets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2em; }
+  .met { cursor: pointer; min-width: 0; }
+  .lbl { font-size: .95em; }
+  .mv { font-size: 3.3em; font-weight: 300; line-height: 1.05; white-space: nowrap; }
+  .mv small { font-size: .32em; color: var(--v-fg2); margin-left: .2em; }
+  .ms { font-size: .9em; color: var(--v-fg2); margin: .15em 0 .7em; }
+  .pill { font-size: .88em; padding: .4em .75em; border-radius: .6em; }
+  .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3em; padding: .3em; border-radius: .9em; background: var(--v-surf); box-shadow: var(--v-shadow); }
+  .acts button { padding: .85em .4em; border-radius: .65em; font-size: 1.05em; display: flex; gap: .45em; align-items: center; justify-content: center; white-space: nowrap; }
+  .acts ha-icon { --mdc-icon-size: 1.3em; color: var(--v-fg2); }
+  .acts button.on { background: var(--v-surf2); font-weight: 600; } .acts button.on ha-icon { color: var(--v-acc); }
+  .acts button.on.fire ha-icon { color: #f97316; } .acts button.on.pause ha-icon { color: var(--v-bad); }
+  :host([noaspect]) .wrap { aspect-ratio: auto; }
+  /* phones and narrow columns: fixed text size, stacked */
+  @container (max-width: 600px) {
+    .wrap { aspect-ratio: auto; font-size: 14px; padding: 18px; }
+    .main { grid-template-columns: 1fr; gap: 18px; }
+    .aq { font-size: 1.6em; text-align: center; } .aqs { text-align: center; margin-top: -.6em; }
+    .mv { font-size: 2.3em; } .mets { gap: 8px; }
+    .orb { width: 12em; height: 12em; } .onum { font-size: 4.4em; } .clock { font-size: 1.4em; }
+    .met .pill { white-space: normal; font-size: .72em; padding: 4px 7px; line-height: 1.25; }
+  }
+</style>
+<ha-card><div class="wrap">
+  <div class="top"><div class="ttl" id="ttl"></div><span class="pill" id="mchip"></span><div class="clock" id="clock"></div></div>
+  <div class="main">
+    <div class="left">
+      <div class="orb" id="orb"><button class="ob" id="minus" aria-label="-"><span>−</span></button><div class="onum" id="onum">–</div><button class="ob" id="plus" aria-label="+"><span>+</span></button><div class="osub" id="osub"></div></div>
+      <div class="seg" id="seg">${["auto", "low", "normal", "high"].map((k) => `<button data-k="${k}"></button>`).join("")}</div>
+    </div>
+    <div class="right">
+      <div class="aq" id="aq"></div>
+      <div class="aqs" id="aqs"></div>
+      <div class="mets">
+        <div class="met" data-e="co2"><div class="lbl" id="l1"></div><div class="mv" id="v1"></div><div class="ms" id="s1"></div><span class="pill" id="p1"></span></div>
+        <div class="met" data-e="extract_rh"><div class="lbl" id="l2"></div><div class="mv" id="v2"></div><div class="ms" id="s2"></div><span class="pill" id="p2"></span></div>
+        <div class="met" data-e="extract_temp"><div class="lbl" id="l3"></div><div class="mv" id="v3"></div><div class="ms" id="s3"></div><span class="pill" id="p3"></span></div>
+      </div>
+      <div class="acts">
+        <button id="aBoost"><ha-icon icon="mdi:rocket-launch"></ha-icon><span></span></button>
+        <button id="aFire" class="fire"><ha-icon icon="mdi:fireplace"></ha-icon><span></span></button>
+        <button id="aPause" class="pause"><ha-icon icon="mdi:pause"></ha-icon><span></span></button>
+      </div>
+    </div>
+  </div>
+</div></ha-card>`;
+    this._root = root;
+    const $ = (id) => root.getElementById(id); this.$ = $;
+    const lv = () => (this._st("mode")?.state === "manual" ? this._num("manual_level") : this._num("supply_level")) ?? 1;
+    $("minus").addEventListener("click", () => this._setLevel(Math.max(1, lv() - 1)));
+    $("plus").addEventListener("click", () => this._setLevel(Math.min(10, lv() + 1)));
+    root.querySelectorAll("#seg button").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.k === "auto") this._call("select", "select_option", "mode", { option: "auto" });
+      else this._setLevel(this._presets()[b.dataset.k]);
+    }));
+    $("aBoost").addEventListener("click", () => this._call("switch", this._on("boost") ? "turn_off" : "turn_on", "boost"));
+    $("aFire").addEventListener("click", () => this._call("switch", this._on("fireplace") ? "turn_off" : "turn_on", "fireplace"));
+    $("aPause").addEventListener("click", () => {
+      const running = this._on("power");
+      if (running && !confirm(this._t("pause_confirm"))) return;
+      this._call("switch", running ? "turn_off" : "turn_on", "power");
+    });
+    $("aq").addEventListener("click", () => this._moreInfo("co2"));
+    root.querySelectorAll(".met").forEach((m) => m.addEventListener("click", () => this._moreInfo(m.dataset.e)));
+    this._built = true;
+  },
+  _presets() { const p = this._config.presets || {}; return { low: p.low ?? 2, normal: p.normal ?? 5, high: p.high ?? 8 }; },
+
+  _updatePanel() {
+    if (!this._hass || !this.$) return;
+    const $ = this.$, t = (k) => this._t(k);
+    const ar = this._config.aspect || "16/9";
+    (this._root.host).toggleAttribute("noaspect", ar === "auto");
+    if (ar !== "auto") this._root.querySelector(".wrap").style.setProperty("--ar", ar.replace(":", "/"));
+    $("ttl").textContent = this._config.title || t("title");
+    $("clock").textContent = this._config.show_clock === false ? "" : this._time();
+    const mode = this._st("mode")?.state, running = this._st("power") ? this._on("power") : true;
+    const sl = this._num("supply_level"), ml = this._num("manual_level");
+    const cur = mode === "manual" ? ml : sl;
+    $("onum").textContent = cur === null ? "–" : Math.round(cur);
+    $("orb").classList.toggle("off", !running);
+    $("orb").style.setProperty("--glow", running ? (0.25 + (cur || 0) * 0.075).toFixed(2) : 0);
+    $("osub").textContent = !running ? t("off") : mode === "auto" ? t("auto") : t("manual");
+    $("mchip").innerHTML = `<ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode || "auto")} · ${t("level_word")} ${sl ?? "–"}`;
+    const pr = this._presets();
+    {
+      const near = mode === "manual" && ml !== null ? (ml <= (pr.low + pr.normal) / 2 ? "low" : ml < (pr.normal + pr.high) / 2 ? "normal" : "high") : null;
+      this._root.querySelectorAll("#seg button").forEach((b) => {
+        b.textContent = t(b.dataset.k);
+        b.classList.toggle("on", b.dataset.k === "auto" ? mode === "auto" : b.dataset.k === near);
+      });
+    }
+    const co2 = this._num("co2"), rh = this._num("extract_rh"), tco2 = this._num("target_co2"), trh = this._num("target_rh");
+    const q = aqClass(co2, rh, tco2);
+    $("aq").innerHTML = `${t("aq_is")} <b class="${CLS[q]}">${t(["aq_good", "aq_mod", "aq_bad"][q])}</b> ›`;
+    $("aqs").textContent = `CO₂ ${co2 === null ? "–" : Math.round(co2)} ppm · ${t("rh").toLowerCase()} ${rh === null ? "–" : Math.round(rh)} %`;
+    const cc = co2 === null ? "" : CLS[aqClass(co2, null, tco2)], rc = rh === null ? "" : CLS[aqClass(null, rh)];
+    $("l1").textContent = t("co2"); $("v1").innerHTML = `<span class="${cc}">${co2 === null ? "–" : Math.round(co2)}</span><small>ppm</small>`;
+    $("s1").textContent = tco2 === null ? "" : `${t("target")} ${Math.round(tco2)}`;
+    $("l2").textContent = t("rh"); $("v2").innerHTML = `<span class="${rc}">${rh === null ? "–" : Math.round(rh)}</span><small>%</small>`;
+    $("s2").textContent = trh === null ? "" : `${t("target")} ${Math.round(trh)}`;
+    const it = this._num("extract_temp");
+    $("l3").textContent = t("room_temp"); $("v3").innerHTML = `${it === null ? "–" : this._fmt(it)}<small>°C</small>`;
+    $("s3").textContent = `${t("outdoor")} ${this._fmt(this._num("outside_temp"))} °C`;
+    const eff = this._num("efficiency");
+    $("p1").innerHTML = `${t("recovery")} <b>${eff === null ? "–" : Math.round(eff)} %</b>`;
+    const due = this._on("filter_alert");
+    $("p2").innerHTML = `${t("filter")} · <b class="${due ? "b" : ""}">${t(due ? "filter_due_short" : "filter_ok_short")}</b>`;
+    const pw = this._config.entities.power_sensor && this._hass.states[this._config.entities.power_sensor];
+    const pv = pw ? parseFloat(pw.state) : NaN;
+    $("p3").innerHTML = pw ? `${t("power")} <b>${isNaN(pv) ? "–" : Math.round(pv)} ${pw.attributes.unit_of_measurement || ""}</b>` : `${t("fan_in")} <b>${Math.round(this._num("supply_rpm") ?? 0)} rpm</b>`;
+    const bo = this._on("boost"), fo = this._on("fireplace");
+    $("aBoost").classList.toggle("on", bo); $("aBoost").querySelector("span").textContent = t("boost");
+    $("aFire").classList.toggle("on", fo); $("aFire").querySelector("span").textContent = t("fireplace");
+    $("aPause").classList.toggle("on", !running); $("aPause").querySelector("span").textContent = t(running ? "pause" : "resume");
+    $("aPause").querySelector("ha-icon").setAttribute("icon", running ? "mdi:pause" : "mdi:play");
+  },
+
+  /* ---------------- display layout (wall screen overview) ---------------- */
+  _buildDisplay() {
+    const root = this.shadowRoot || this.attachShadow({ mode: "open" });
+    root.innerHTML = `
+<style>${V_THEME_CSS}
+  /* 1em = 1/64 of the card width, 16:9 by default */
+  .wrap { box-sizing: border-box; aspect-ratio: var(--ar, 16 / 9); font-size: calc(100cqw / 64); padding: 2.2em 2.8em 2.4em;
+          display: grid; grid-template-rows: auto 1fr; gap: 1.2em; }
+  :host([noaspect]) .wrap { aspect-ratio: auto; }
+  .top { display: flex; align-items: center; gap: 1em; }
+  .brand { flex: 1; font-size: 1.05em; letter-spacing: .02em; color: var(--v-fg2); }
+  .brand b { color: var(--v-fg); font-weight: 600; }
+  .wx { font-size: 1.3em; color: var(--v-fg); white-space: nowrap; }
+  .main { display: grid; grid-template-columns: 1fr 1.55fr; gap: 3em; }
+  .left { display: flex; flex-direction: column; justify-content: center; gap: .4em; min-width: 0; }
+  .clock { font-size: 7.4em; font-weight: 300; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .date { font-size: 1.15em; color: var(--v-fg2); margin-bottom: 1.6em; }
+  .st { display: flex; align-items: center; gap: .55em; font-size: 1.7em; font-weight: 600; }
+  .dot { width: .5em; height: .5em; border-radius: 50%; background: var(--v-good); flex: none; }
+  .dot.m { background: var(--v-mod); } .dot.b { background: var(--v-bad); }
+  .sts { color: var(--v-fg2); font-size: 1.05em; margin: .2em 0 .9em 1.15em; }
+  .chips { display: flex; gap: .5em; flex-wrap: wrap; margin-left: 1.15em; }
+  .chips .pill { font-size: .95em; }
+  .btns { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: .7em; margin-top: 2.2em; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5em; padding: .9em 1.15em; white-space: nowrap; border-radius: .8em; background: var(--v-surf); box-shadow: var(--v-shadow); font-size: 1.05em; }
+  .btn ha-icon { --mdc-icon-size: 1.25em; color: var(--v-fg2); }
+  .btn.on { background: var(--v-acc); color: #fff; } .btn.on ha-icon { color: #fff; }
+  .right { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: min-content; align-content: center; gap: .75em; min-width: 0; }
+  .t { padding: .9em 1.1em; cursor: pointer; min-width: 0; }
+  .t .lbl { font-size: .9em; }
+  .tv { font-size: 2.6em; font-weight: 300; line-height: 1.1; margin-top: .15em; white-space: nowrap; }
+  .tv small { font-size: .4em; color: var(--v-fg2); margin-left: .15em; }
+  .ts { font-size: .85em; color: var(--v-fg2); margin-top: .25em; display: flex; align-items: center; gap: .4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts .dot { width: .6em; height: .6em; }
+  .gauge { position: relative; height: .35em; border-radius: .2em; margin: .55em 0 .3em; background: linear-gradient(90deg, #22c55e 0 35%, #facc15 35% 60%, #f87171 60%); opacity: .9; }
+  .gauge i { position: absolute; top: -.3em; width: .2em; height: .95em; border-radius: .1em; background: var(--v-fg); }
+  .price { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 2em; align-items: stretch; }
+  .phead { display: flex; justify-content: space-between; align-items: center; font-size: .85em; color: var(--v-fg2); margin-bottom: .5em; gap: 1em; }
+  .phead b { color: var(--v-fg); font-weight: 600; }
+  .bars { display: flex; align-items: flex-end; gap: .22em; height: 3.6em; }
+  .bars i { flex: 1; border-radius: .15em .15em 0 0; background: var(--v-surf2); min-height: .2em; }
+  .bars i.now { background: var(--v-fg); } .bars i.cheap { background: var(--v-good); }
+  .ticks { display: flex; justify-content: space-between; font-size: .75em; color: var(--v-fg2); margin-top: .35em; }
+  @container (max-width: 640px) {
+    .wrap { aspect-ratio: auto; font-size: 13px; padding: 18px; }
+    .main { grid-template-columns: 1fr; gap: 18px; }
+    .clock { font-size: 5em; } .date { margin-bottom: .8em; } .btns { margin-top: 1.2em; }
+    .right { grid-template-columns: repeat(2, 1fr); } .tv { font-size: 2.3em; }
+    .price { grid-template-columns: 1fr; gap: .8em; }
+  }
+</style>
+<ha-card><div class="wrap">
+  <div class="top"><div class="brand" id="brand"></div><div class="wx" id="wx"></div></div>
+  <div class="main">
+    <div class="left">
+      <div class="clock" id="clock"></div>
+      <div class="date" id="date"></div>
+      <div class="st"><span class="dot" id="sdot"></span><span id="stxt"></span></div>
+      <div class="sts" id="sts"></div>
+      <div class="chips" id="chips"></div>
+      <div class="btns">
+        <button class="btn" id="bBoost"><ha-icon icon="mdi:rocket-launch"></ha-icon><span></span></button>
+        <button class="btn" id="bFire"><ha-icon icon="mdi:fireplace"></ha-icon><span></span></button>
+        <button class="btn" id="bAuto"><ha-icon icon="mdi:fan-auto"></ha-icon><span></span></button>
+      </div>
+    </div>
+    <div class="right" id="tiles">
+      <div class="tile t" data-e="extract_temp"><div class="lbl" id="dl1"></div><div class="tv" id="dv1"></div><div class="ts" id="ds1"></div></div>
+      <div class="tile t" data-e="outside_temp"><div class="lbl" id="dl2"></div><div class="tv" id="dv2"></div><div class="ts" id="ds2"></div></div>
+      <div class="tile t" data-e="co2"><div class="lbl" id="dl3"></div><div class="tv" id="dv3"></div><div class="ts" id="ds3"></div></div>
+      <div class="tile t" data-e="extract_rh"><div class="lbl" id="dl4"></div><div class="tv" id="dv4"></div><div class="ts" id="ds4"></div></div>
+      <div class="tile t" data-e="voc" id="tVoc"><div class="lbl" id="dl5"></div><div class="tv" id="dv5"></div><div class="gauge"><i id="dg5"></i></div><div class="ts" id="ds5"></div></div>
+      <div class="tile t" id="t6"><div class="lbl" id="dl6"></div><div class="tv" id="dv6"></div><div class="ts" id="ds6"></div></div>
+      <div class="tile t price" id="tPrice" data-e="price_sensor">
+        <div><div class="lbl" id="plbl"></div><div class="tv" id="pv"></div><div class="ts" id="pavg"></div></div>
+        <div><div class="phead"><span id="pcheap"></span><span id="pnext"></span></div><div class="bars" id="bars"></div><div class="ticks" id="ticks"></div></div>
+      </div>
+    </div>
+  </div>
+</div></ha-card>`;
+    this._root = root;
+    const $ = (id) => root.getElementById(id); this.$ = $;
+    $("bBoost").addEventListener("click", () => this._call("switch", this._on("boost") ? "turn_off" : "turn_on", "boost"));
+    $("bFire").addEventListener("click", () => this._call("switch", this._on("fireplace") ? "turn_off" : "turn_on", "fireplace"));
+    $("bAuto").addEventListener("click", () => this._call("select", "select_option", "mode", { option: this._st("mode")?.state === "auto" ? "manual" : "auto" }));
+    root.querySelectorAll(".t[data-e]").forEach((el) => el.addEventListener("click", () => {
+      const e = el.dataset.e;
+      if (e === "price_sensor" || e === "voc" || e === "pm25") this._moreInfoId(this._config.entities[e]); else this._moreInfo(e);
+    }));
+    $("t6").addEventListener("click", () => this._moreInfoId(this._config.entities.pm25 || this._config.entities.efficiency));
+    $("wx").addEventListener("click", () => this._moreInfoId(this._config.entities.weather));
+    this._built = true;
+  },
+  _moreInfoId(entityId) { if (entityId) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } })); },
+
+  _forecast() {
+    const id = this._config.entities.weather;
+    if (!id || !this._hass?.callWS) return null;
+    const now = Date.now();
+    if (!this._fcAt || now - this._fcAt > 30 * 60000) {
+      this._fcAt = now;
+      this._hass.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", service_data: { type: "daily" }, target: { entity_id: id }, return_response: true })
+        .then((r) => { this._fc = r?.response?.[id]?.forecast?.[0] || null; this._update(); }).catch(() => { this._fc = null; });
+    }
+    return this._fc || null;
+  },
+
+  _priceInfo() {
+    const s = this._config.entities.price_sensor && this._hass.states[this._config.entities.price_sensor];
+    if (!s) return null;
+    const unit = s.attributes.unit_of_measurement || "";
+    const cents = s.attributes.price_in_cents === true || (!/EUR|€/i.test(unit) && /^(c|s|snt|sent)/i.test(unit));
+    const k = cents ? 1 : 100;
+    const raw = [...(s.attributes.raw_today || []), ...(s.attributes.raw_tomorrow || [])];
+    const now = Date.now();
+    const hours = new Map();
+    for (const r of raw) {
+      const t = new Date(r.start).getTime(); if (isNaN(t) || r.value === null) continue;
+      const h = Math.floor(t / 3600000);
+      if ((h + 1) * 3600000 <= now) continue;
+      const a = hours.get(h) || [0, 0]; a[0] += r.value * k; a[1]++; hours.set(h, a);
+    }
+    const list = [...hours.entries()].sort((a, b) => a[0] - b[0]).slice(0, 24).map(([h, [sum, n]]) => ({ h, v: sum / n }));
+    const cur = parseFloat(s.state) * k;
+    const avg = list.length ? list.reduce((a, b) => a + b.v, 0) / list.length : null;
+    let best = null;
+    for (let i = 0; i + 3 <= list.length; i++) {
+      const v = (list[i].v + list[i + 1].v + list[i + 2].v) / 3;
+      if (!best || v < best.v) best = { i, v };
+    }
+    return { cur: isNaN(cur) ? null : cur, avg, list, best };
+  },
+
+  _updateDisplay() {
+    if (!this._hass || !this.$) return;
+    const $ = this.$, t = (k) => this._t(k), lang = this._config.language || this._hass?.locale?.language || "et";
+    const ar = this._config.aspect || "16/9";
+    this._root.host.toggleAttribute("noaspect", ar === "auto");
+    if (ar !== "auto") this._root.querySelector(".wrap").style.setProperty("--ar", ar.replace(":", "/"));
+    $("brand").innerHTML = `<b>${this._config.title || t("home")}</b>`;
+    $("clock").textContent = this._time();
+    const ds = new Date().toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
+    $("date").textContent = ds.charAt(0).toUpperCase() + ds.slice(1);
+
+    // weather
+    const w = this._config.entities.weather && this._hass.states[this._config.entities.weather];
+    if (w) {
+      const cond = (lang.startsWith("et") && WX_ET[w.state]) || (this._hass.formatEntityState ? this._hass.formatEntityState(w) : w.state);
+      $("wx").textContent = `${this._fmt(w.attributes.temperature, 0)}° · ${String(cond).toLowerCase()}`;
+    } else $("wx").textContent = "";
+    const fc = this._forecast();
+
+    // status
+    const co2 = this._num("co2"), rh = this._num("extract_rh"), tco2 = this._num("target_co2"), trh = this._num("target_rh");
+    const running = this._st("power") ? this._on("power") : true;
+    const issues = [];
+    if (this._on("fault")) issues.push([2, t("fault")]);
+    if (!running) issues.push([1, t("off")]);
+    if (this._on("filter_alert")) issues.push([1, `${t("filter")} – ${t("filter_due_short")}`]);
+    if (co2 !== null && co2 > 1200) issues.push([2, `CO₂ ${Math.round(co2)} ppm`]);
+    else if (co2 !== null && tco2 !== null && co2 > tco2) issues.push([1, `CO₂ ${Math.round(co2)} ppm`]);
+    if (rh !== null && rh > 70) issues.push([1, `${t("rh")} ${Math.round(rh)} %`]);
+    const lvl = issues.reduce((m, i) => Math.max(m, i[0]), 0);
+    $("sdot").className = `dot ${["", "m", "b"][lvl]}`;
+    $("stxt").textContent = issues.length ? t("issues") : t("all_ok");
+    const q = aqClass(co2, rh, tco2);
+    $("sts").textContent = issues.length ? issues.map((i) => i[1]).join(" · ") : `${t("aq_is")} ${t(["aq_good", "aq_mod", "aq_bad"][q])}`;
+    const mode = this._st("mode")?.state, sl = this._num("supply_level");
+    const eff = this._num("efficiency");
+    const bo = this._on("boost"), fo = this._on("fireplace");
+    $("chips").innerHTML = `<span class="pill"><ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode || "auto")} ${sl ?? "–"}</span>`
+      + (bo ? `<span class="pill"><ha-icon icon="mdi:rocket-launch"></ha-icon>${t("boost")}</span>` : "") + (fo ? `<span class="pill"><ha-icon icon="mdi:fireplace"></ha-icon>${t("fireplace")}</span>` : "");
+    $("bBoost").classList.toggle("on", bo); $("bBoost").querySelector("span").textContent = t("boost");
+    $("bFire").classList.toggle("on", fo); $("bFire").querySelector("span").textContent = t("fireplace");
+    $("bAuto").classList.toggle("on", mode === "auto"); $("bAuto").querySelector("span").textContent = t("auto");
+
+    // tiles
+    const rate = (c) => `<span class="dot ${CLS[c]}"></span>${t(["good", "moderate", "poor"][c])}`;
+    const it = this._num("extract_temp"), ot = this._num("outside_temp");
+    $("dl1").textContent = t("indoor"); $("dv1").innerHTML = `${this._fmt(it)}°`;
+    $("ds1").textContent = `${t("rh")} ${rh === null ? "–" : Math.round(rh)} %`;
+    $("dl2").textContent = t("outdoor"); $("dv2").innerHTML = `${this._fmt(ot)}°`;
+    $("ds2").textContent = fc && fc.templow !== undefined ? `${t("today")} ${this._fmt(fc.templow, 0)}° … ${this._fmt(fc.temperature, 0)}°` : `${t("rh")} ${this._fmt(this._num("outside_rh"), 0)} %`;
+    $("dl3").innerHTML = `${t("co2")} <small>ppm</small>`; $("dv3").textContent = co2 === null ? "–" : Math.round(co2);
+    $("ds3").innerHTML = co2 === null ? "" : rate(aqClass(co2, null, tco2));
+    $("dl4").textContent = `${t("rh")} %`; $("dv4").textContent = rh === null ? "–" : Math.round(rh);
+    $("ds4").innerHTML = rh === null ? "" : rate(aqClass(null, rh)) + (trh !== null ? ` · ${t("target")} ${Math.round(trh)}` : "");
+    const vocId = this._config.entities.voc, voc = vocId && this._hass.states[vocId] ? parseFloat(this._hass.states[vocId].state) : NaN;
+    $("tVoc").style.display = isNaN(voc) ? "none" : "";
+    if (!isNaN(voc)) {
+      $("dl5").textContent = t("voc"); $("dv5").textContent = Math.round(voc);
+      $("dg5").style.left = `calc(${Math.max(0, Math.min(100, voc / 5))}% - .1em)`;
+      const vc = voc <= 150 ? 0 : voc <= 250 ? 1 : 2;
+      $("ds5").innerHTML = `${rate(vc)} · ${t("typical")} 100`;
+    }
+    const pmId = this._config.entities.pm25, pm = pmId && this._hass.states[pmId] ? parseFloat(this._hass.states[pmId].state) : NaN;
+    if (!isNaN(pm)) {
+      $("dl6").innerHTML = `${t("pm25")} <small>µg/m³</small>`; $("dv6").textContent = Math.round(pm);
+      $("ds6").innerHTML = rate(pm <= 10 ? 0 : pm <= 25 ? 1 : 2);
+    } else {
+      $("dl6").textContent = t("recovery"); $("dv6").innerHTML = `${eff === null ? "–" : Math.round(eff)}<small>%</small>`;
+      $("ds6").textContent = `${t("fan_in")} ${Math.round(this._num("supply_rpm") ?? 0)} rpm`;
+    }
+
+    // electricity price
+    const p = this._priceInfo();
+    $("tPrice").style.display = p ? "" : "none";
+    if (p) {
+      const f = (v) => (v === null ? "–" : this._fmt(v, 1));
+      $("plbl").textContent = t("price_now"); $("pv").innerHTML = `${f(p.cur)}<small>${t("cents_kwh")}</small>`;
+      $("pavg").textContent = p.avg === null ? "" : `${t("avg24")} ${f(p.avg)}`;
+      const hh = (h) => String(new Date(h * 3600000).getHours()).padStart(2, "0");
+      $("pcheap").innerHTML = p.best ? `<span class="dot"></span> ${t("cheapest")} <b>${hh(p.list[p.best.i].h)}–${hh(p.list[p.best.i].h + 3)}</b> · ${f(p.best.v)} ${t("cents")}` : "";
+      $("pnext").textContent = t("next24");
+      const max = Math.max(...p.list.map((x) => x.v), 0.01), min = Math.min(0, ...p.list.map((x) => x.v));
+      $("bars").innerHTML = p.list.map((x, i) => `<i class="${i === 0 ? "now" : p.best && i >= p.best.i && i < p.best.i + 3 ? "cheap" : ""}" style="height:${Math.max(4, ((x.v - min) / (max - min)) * 100)}%" title="${hh(x.h)}: ${f(x.v)}"></i>`).join("");
+      const tk = p.list.filter((x, i) => i === 0 || i % 6 === 0).map((x, i) => (i === 0 ? t("now") : hh(x.h)));
+      $("ticks").innerHTML = tk.map((x) => `<span>${x}</span>`).join("");
+    }
+  },
+});
 
 customElements.define("airobot-vent-card", AirobotVentCard);
 window.customCards = window.customCards || [];
