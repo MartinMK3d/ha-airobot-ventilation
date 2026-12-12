@@ -54,7 +54,7 @@ Heat-recovery efficiency reads 0 % while the summer bypass is open.
 ## Dashboard card
 
 1. Copy `www/airobot-vent-card.js` to `<config>/www/`.
-2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.5.3`, type *JavaScript module*. Raise `?v=` each time you replace the file.
+2. Add a dashboard resource: `/local/airobot-vent-card.js?v=0.5.4`, type *JavaScript module*. Raise `?v=` each time you replace the file.
 3. Add the card:
 
 ```yaml

@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.5.3";
+const CARD_VERSION = "0.5.4";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -370,8 +370,8 @@ class AirobotVentCard extends HTMLElement {
   <path class="flow" id="fFresh" d="M40 139 H380 L620 319 H960" stroke="url(#gFresh)"/>
   <path class="flow" id="fStale" d="M960 139 H620 L380 319 H40" stroke="url(#gStale)"/>
 
-  <!-- preheater on the outdoor-air intake -->
-  <g class="port ph" id="ph" data-e="preheater" transform="translate(212 139)" style="display:none">
+  <!-- preheater inside the unit, on the outdoor-air inlet -->
+  <g class="port ph" id="ph" data-e="preheater" transform="translate(318 139)" style="display:none">
     <circle r="20" class="phc"/>
     <path d="M-10 -6 V6 M-5 -6 V6 M0 -6 V6 M5 -6 V6 M10 -6 V6 M-10 -6 H-5 M0 -6 H5 M-5 6 H0 M5 6 H10"/>
     <text y="-30" class="phl halo" text-anchor="middle" id="tPh"></text>
