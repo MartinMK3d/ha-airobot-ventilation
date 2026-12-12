@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.5.1";
+const CARD_VERSION = "0.5.2";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -495,6 +495,8 @@ const V_THEME_CSS = `
   :host { --v-bg: var(--ha-card-background, var(--card-background-color, #fff)); --v-fg: var(--primary-text-color); --v-fg2: var(--secondary-text-color);
           --v-surf: color-mix(in srgb, var(--primary-text-color) 5%, transparent); --v-surf2: color-mix(in srgb, var(--primary-text-color) 9%, transparent);
           --v-line: var(--divider-color, rgba(0,0,0,.08)); --v-acc: #2f8cff; --v-good: #16a34a; --v-mod: #ca8a04; --v-bad: #dc2626; --v-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  :host([fill]) .wrap { aspect-ratio: auto !important; min-height: calc(100vh - var(--header-height, 56px) - env(safe-area-inset-top)); }
+  :host([fill]) ha-card { border-radius: 0; border: 0; }
   :host([dark]) { --v-good: #4ade80; --v-mod: #facc15; --v-bad: #f87171; }
   :host([theme=light]) { --v-bg: #f3f5f8; --v-fg: #0f172a; --v-fg2: #64748b; --v-surf: #ffffff; --v-surf2: #e9edf2; --v-line: rgba(15,23,42,.07); --v-shadow: 0 1px 3px rgba(15,23,42,.07); }
   :host([theme=dark]) { --v-bg: #141c2a; --v-fg: #f1f5f9; --v-fg2: #94a3b8; --v-surf: #1c2638; --v-surf2: #263247; --v-line: rgba(255,255,255,.06); --v-shadow: none; }
@@ -627,7 +629,7 @@ Object.assign(AirobotVentCard.prototype, {
     if (!this._hass || !this.$) return;
     const $ = this.$, t = (k) => this._t(k);
     const ar = this._config.aspect || "16/9";
-    (this._root.host).toggleAttribute("noaspect", ar === "auto");
+    (this._root.host).toggleAttribute("noaspect", ar === "auto"); this._root.host.toggleAttribute("fill", ar === "fill");
     if (ar !== "auto") this._root.querySelector(".wrap").style.setProperty("--ar", ar.replace(":", "/"));
     $("ttl").textContent = this._config.title || t("title");
     $("clock").textContent = this._config.show_clock === false ? "" : this._time();
@@ -810,7 +812,7 @@ Object.assign(AirobotVentCard.prototype, {
     if (!this._hass || !this.$) return;
     const $ = this.$, t = (k) => this._t(k), lang = this._config.language || this._hass?.locale?.language || "et";
     const ar = this._config.aspect || "16/9";
-    this._root.host.toggleAttribute("noaspect", ar === "auto");
+    this._root.host.toggleAttribute("noaspect", ar === "auto"); this._root.host.toggleAttribute("fill", ar === "fill");
     if (ar !== "auto") this._root.querySelector(".wrap").style.setProperty("--ar", ar.replace(":", "/"));
     $("brand").innerHTML = `<b>${this._config.title || t("home")}</b>`;
     $("clock").textContent = this._time();
