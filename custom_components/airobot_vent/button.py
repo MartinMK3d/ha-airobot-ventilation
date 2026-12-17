@@ -6,6 +6,8 @@ from homeassistant.const import EntityCategory
 
 from .entity import AirobotEntity
 
+PARALLEL_UPDATES = 1  # one Modbus connection: send writes one at a time
+
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     coordinator = entry.runtime_data

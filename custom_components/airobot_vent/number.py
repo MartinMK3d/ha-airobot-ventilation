@@ -10,6 +10,8 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import UNIT_PPM, UNIT_UG_M3
 from .entity import AirobotEntity
 
+PARALLEL_UPDATES = 1  # one Modbus connection: send writes one at a time
+
 
 @dataclass(frozen=True, kw_only=True)
 class AirobotNumberDescription(NumberEntityDescription):

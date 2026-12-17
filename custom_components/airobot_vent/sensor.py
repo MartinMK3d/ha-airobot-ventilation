@@ -14,6 +14,8 @@ from homeassistant.const import (
 from .const import AUTO_DRIVERS, REASONS, UNIT_PPM, UNIT_UG_M3
 from .entity import AirobotEntity
 
+PARALLEL_UPDATES = 0  # read from the coordinator
+
 T, RH, MEAS = SensorDeviceClass.TEMPERATURE, SensorDeviceClass.HUMIDITY, SensorStateClass.MEASUREMENT
 DIAG = EntityCategory.DIAGNOSTIC
 FLOW = UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR

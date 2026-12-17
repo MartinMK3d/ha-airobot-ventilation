@@ -5,6 +5,8 @@ from homeassistant.components.select import SelectEntity
 
 from .entity import AirobotEntity
 
+PARALLEL_UPDATES = 1  # one Modbus connection: send writes one at a time
+
 OPTIONS = {"auto": 1, "manual": 2}
 
 

@@ -11,15 +11,32 @@
           "heat_exchanger": "Heat exchanger"
         },
         "data_description": {
-          "model": "The model is on the unit's identification plate. All models use the same Modbus registers; optional features are detected automatically."
+          "model": "The model is on the unit's identification plate. All models use the same Modbus registers; optional features are detected automatically.",
+          "host": "IP address or host name of the unit, e.g. 192.168.1.50. No http:// — Modbus TCP is not a web address. A port written as host:port is used instead of the Port field.",
+          "port": "Modbus TCP port, normally 502. Use the external port if a router forwards it."
+        }
+      },
+      "reconfigure": {
+        "title": "Connection",
+        "description": "Change the address, port or Modbus unit ID. Entities, history and dashboards stay as they are.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "unit_id": "Modbus unit ID"
+        },
+        "data_description": {
+          "host": "IP address or host name of the unit, e.g. 192.168.1.50. No http:// — Modbus TCP is not a web address. A port written as host:port is used instead of the Port field.",
+          "port": "Modbus TCP port, normally 502. Use the external port if a router forwards it."
         }
       }
     },
     "error": {
-      "cannot_connect": "Cannot connect (is another Modbus client connected?)"
+      "cannot_connect": "Could not reach the unit at {address}. Check that Modbus TCP is enabled on the unit, that the address and port are right, and that no other Modbus client (for example a modbus: entry in configuration.yaml) is connected — the unit accepts only one at a time.",
+      "invalid_host": "Enter the unit's IP address or host name."
     },
     "abort": {
-      "already_configured": "Already configured"
+      "already_configured": "Already configured",
+      "reconfigure_successful": "Connection updated."
     }
   },
   "options": {

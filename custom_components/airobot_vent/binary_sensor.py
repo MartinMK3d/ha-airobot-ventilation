@@ -8,6 +8,8 @@ from homeassistant.const import EntityCategory
 
 from .entity import AirobotEntity
 
+PARALLEL_UPDATES = 0  # read from the coordinator
+
 B = BinarySensorEntityDescription
 BINARY_SENSORS = (
     B(key="preheater_on", device_class=BinarySensorDeviceClass.HEAT, icon="mdi:heating-coil"),

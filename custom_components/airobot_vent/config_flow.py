@@ -1,6 +1,7 @@
 """Config flow for Airobot."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -35,14 +36,49 @@ def _unit_schema(model: str, exchanger: str) -> dict:
     }
 
 
+def _connection_schema(host: str | None, port: int, unit_id: int) -> dict:
+    host_key = vol.Required(CONF_HOST, default=host) if host else vol.Required(CONF_HOST)
+    return {
+        host_key: str,
+        vol.Optional(CONF_PORT, default=port): int,
+        vol.Optional(CONF_UNIT_ID, default=unit_id): int,
+    }
+
+
 SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_HOST): str,
-        vol.Optional(CONF_PORT, default=DEFAULT_PORT): int,
-        vol.Optional(CONF_UNIT_ID, default=DEFAULT_UNIT_ID): int,
+        **_connection_schema(None, DEFAULT_PORT, DEFAULT_UNIT_ID),
         **_unit_schema(MODEL_UNKNOWN, DEFAULT_HEAT_EXCHANGER),
     }
 )
+
+_SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*://", re.IGNORECASE)
+
+
+def normalize_host(raw: str, port: int) -> tuple[str, int]:
+    """Clean up what people type into the Host field.
+
+    Modbus TCP is not HTTP, but addresses get pasted as "http://1.2.3.4/" or
+    "1.2.3.4:5020". Drop the scheme and any path, and take a port written
+    after the host over the Port field.
+    """
+    host = _SCHEME.sub("", raw.strip()).split("/", 1)[0].strip()
+    if host.startswith("["):  # [IPv6]:port
+        addr, _, rest = host[1:].partition("]")
+        if rest.startswith(":") and rest[1:].isdigit():
+            port = int(rest[1:])
+        return addr, port
+    if host.count(":") == 1:  # host:port; a bare IPv6 address has more colons
+        name, _, maybe_port = host.partition(":")
+        if maybe_port.isdigit():
+            return name, int(maybe_port)
+    return host, port
+
+
+async def _test_connection(host: str, port: int, unit_id: int) -> int:
+    """Read the firmware version; raises AirobotModbusError when unreachable."""
+    (fw,) = await AirobotModbusClient(host, port, unit_id).read_input(1000, 1)
+    return fw
 
 
 class AirobotConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -55,12 +91,17 @@ class AirobotConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
+        placeholders = {"address": ""}
         if user_input is not None:
-            client = AirobotModbusClient(
-                user_input[CONF_HOST], user_input[CONF_PORT], user_input[CONF_UNIT_ID]
-            )
+            host, port = normalize_host(user_input[CONF_HOST], user_input[CONF_PORT])
+            user_input = {**user_input, CONF_HOST: host, CONF_PORT: port}
+            placeholders["address"] = f"{host}:{port}"
             try:
-                (fw,) = await client.read_input(1000, 1)
+                if not host:
+                    raise ValueError
+                fw = await _test_connection(host, port, user_input[CONF_UNIT_ID])
+            except ValueError:
+                errors[CONF_HOST] = "invalid_host"
             except AirobotModbusError:
                 errors["base"] = "cannot_connect"
             else:
@@ -75,7 +116,54 @@ class AirobotConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_HEAT_EXCHANGER: user_input[CONF_HEAT_EXCHANGER],
                     },
                 )
-        return self.async_show_form(step_id="user", data_schema=SCHEMA, errors=errors)
+        return self.async_show_form(
+            step_id="user", data_schema=SCHEMA, errors=errors, description_placeholders=placeholders
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the address, port or unit ID without removing the integration.
+
+        The entry keeps its unique ID, so entities, history and dashboards stay.
+        """
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        placeholders = {"address": ""}
+        if user_input is not None:
+            host, port = normalize_host(user_input[CONF_HOST], user_input[CONF_PORT])
+            placeholders["address"] = f"{host}:{port}"
+            try:
+                if not host:
+                    raise ValueError
+                fw = await _test_connection(host, port, user_input[CONF_UNIT_ID])
+            except ValueError:
+                errors[CONF_HOST] = "invalid_host"
+            except AirobotModbusError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    title=f"Airobot ({host})",
+                    data_updates={
+                        CONF_HOST: host, CONF_PORT: port,
+                        CONF_UNIT_ID: user_input[CONF_UNIT_ID], "firmware": fw,
+                    },
+                )
+            current = user_input
+        else:
+            current = entry.data
+        schema = vol.Schema(
+            _connection_schema(
+                current.get(CONF_HOST),
+                current.get(CONF_PORT, DEFAULT_PORT),
+                current.get(CONF_UNIT_ID, DEFAULT_UNIT_ID),
+            )
+        )
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=schema, errors=errors,
+            description_placeholders=placeholders,
+        )
 
 
 class AirobotOptionsFlow(OptionsFlow):

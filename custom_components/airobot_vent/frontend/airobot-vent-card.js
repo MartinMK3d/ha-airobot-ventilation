@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.6.3";
+const CARD_VERSION = "0.6.4";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -243,7 +243,9 @@ class AirobotVentCard extends HTMLElement {
   .mini { padding: 8px 14px; border-radius: 10px; font-weight: 600; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
   @media (max-width: 620px) {
-    .eff { font-size: 46px; } .effl { font-size: 18px; }
+    /* the schematic is scaled down on phones: bigger text needs a bigger badge */
+    .effc { r: 68px; } .eff { font-size: 40px; }
+    .effl { font-size: 18px; transform: translateY(24px); }
     .stage { padding: 22px 0; }
     .pt.outside { left: 0; top: 0; } .pt.exhaust { left: 0; bottom: 0; }
     .pt.extract { right: 0; top: 0; } .pt.supply { right: 0; bottom: 0; }
@@ -380,7 +382,7 @@ class AirobotVentCard extends HTMLElement {
 
   <!-- heat exchanger: efficiency badge where the flows cross -->
   <g class="port" data-e="efficiency">
-    <circle cx="500" cy="229" r="44" class="badge"/>
+    <circle cx="500" cy="229" r="44" class="badge effc"/>
     <text x="500" y="231" class="eff" text-anchor="middle" dominant-baseline="middle" id="tEff">–</text>
   </g>
   <text x="500" y="298" class="effl halo" text-anchor="middle" id="tEffL"></text>

@@ -11,15 +11,32 @@
           "heat_exchanger": "Soojusvaheti"
         },
         "data_description": {
-          "model": "Mudel on kirjas seadme andmesildil. Kõik mudelid kasutavad samu Modbusi registreid; lisavõimalused tuvastatakse automaatselt."
+          "model": "Mudel on kirjas seadme andmesildil. Kõik mudelid kasutavad samu Modbusi registreid; lisavõimalused tuvastatakse automaatselt.",
+          "host": "Seadme IP-aadress või hostinimi, nt 192.168.1.50. Ilma http:// eesliiteta — Modbus TCP ei ole veebiaadress. Kui kirjutad host:port, kasutatakse seda porti välja Port asemel.",
+          "port": "Modbus TCP port, tavaliselt 502. Kui ruuter suunab porti, kasuta välist porti."
+        }
+      },
+      "reconfigure": {
+        "title": "Ühendus",
+        "description": "Muuda aadressi, porti või Modbusi unit ID-d. Entity'd, ajalugu ja dashboardid jäävad alles.",
+        "data": {
+          "host": "Aadress",
+          "port": "Port",
+          "unit_id": "Modbus unit ID"
+        },
+        "data_description": {
+          "host": "Seadme IP-aadress või hostinimi, nt 192.168.1.50. Ilma http:// eesliiteta — Modbus TCP ei ole veebiaadress. Kui kirjutad host:port, kasutatakse seda porti välja Port asemel.",
+          "port": "Modbus TCP port, tavaliselt 502. Kui ruuter suunab porti, kasuta välist porti."
         }
       }
     },
     "error": {
-      "cannot_connect": "Ühendus ebaõnnestus (kas mõni teine Modbus klient on ühendatud?)"
+      "cannot_connect": "Seadmega aadressil {address} ei saanud ühendust. Kontrolli, et Modbus TCP oleks seadmes sisse lülitatud, aadress ja port õiged ning et ükski teine Modbusi klient (nt modbus: kirje configuration.yaml-is) poleks ühendatud — seade lubab korraga ainult ühte.",
+      "invalid_host": "Sisesta seadme IP-aadress või hostinimi."
     },
     "abort": {
-      "already_configured": "Juba seadistatud"
+      "already_configured": "Juba seadistatud",
+      "reconfigure_successful": "Ühendus uuendatud."
     }
   },
   "options": {
