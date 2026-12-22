@@ -6,7 +6,7 @@ Legend: **doc** = in Airobot's *Modbus basic* document (10.2023) · **found** = 
 
 ## General
 
-- The unit accepts **one Modbus TCP client at a time**. A second connection is accepted and then dropped on its first request.
+- The unit accepts **one Modbus TCP client at a time**. A second connection is accepted and then dropped on its first request (up to firmware 548); from 549 a new connection takes over the existing one (release notes, not tested).
 - Block reads work: FC04 1000–1035, FC03 2000–2025, FC01 4000–4047.
 - Writes work with FC05 (coil), FC06 and FC16 (register).
 - 32-bit values use two registers, **low word first**.
@@ -75,6 +75,10 @@ The coils mirror the bits of the flag registers: coil `4000 + n` = bit n of 2009
 | 4027 | 2014 b11 | Humidity boost enabled | found |
 | 4034 | 2015 b2 | Smart presence detection (CO₂ based) | found |
 | 4036 | 2015 b4 | Modbus TCP enabled | doc |
+
+## Firmware 549 (9.12.2026)
+
+According to Airobot's release notes the AUTO targets have new ranges, and an update moves a value outside them to the nearest limit: 2003 humidity 45–80 %, 2004 CO₂ 600–1200 ppm, 2034 VOC 200–400, 2064 PM 25–100 µg/m³. Not tested on a unit yet.
 
 ## Datasheet of 12.11.2026
 

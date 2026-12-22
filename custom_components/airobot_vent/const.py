@@ -35,6 +35,10 @@ OPTIONAL_VALID_RANGE = {
     "pm_target": (10, 500),
 }
 
+# From this firmware on the unit moves AUTO targets into narrower ranges
+# (release notes of 549, 9.12.2026).
+FW_NARROW_TARGETS = 549
+
 # Ventilation unit models. One Modbus map covers all of them (datasheet
 # 12.11.2026); the model is used for the device name, the maximum airflow and
 # the bypass type. Keys are lower case (Home Assistant translation keys);

@@ -198,9 +198,9 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """True when the entity needs no optional block or the unit has it."""
         return capability is None or self.capabilities.get(capability, False)
 
-    async def async_write_coil(self, address: int, on: bool, key: str | None = None) -> None:
+    async def async_write_coil(self, address: int, on: bool, key: str | None = None, retry: bool = True) -> None:
         try:
-            await self.client.write_coil(address, on)
+            await self.client.write_coil(address, on, retry)
         except AirobotModbusError as err:
             raise HomeAssistantError(f"Airobot write failed: {err}") from err
         if key is not None and self.data is not None:
@@ -209,16 +209,13 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         opt_keys = [k for k, ok in self.capabilities.items() if ok]
-        last_err: Exception | None = None
-        for _ in range(2):
-            try:
-                ir, hr, co, *opt = await self.client.read(
-                    [(4, IR_START, IR_COUNT), (3, HR_START, HR_COUNT), (1, CO_START, CO_COUNT)],
-                    [OPTIONAL_BLOCKS[k] for k in opt_keys],
-                )
-                return self._with_preheater(
-                    {**parse(ir, hr, co), **parse_optional(dict(zip(opt_keys, opt)))}
-                )
-            except AirobotModbusError as err:
-                last_err = err
-        raise UpdateFailed(f"Airobot read failed: {last_err}")
+        try:
+            ir, hr, co, *opt = await self.client.read(
+                [(4, IR_START, IR_COUNT), (3, HR_START, HR_COUNT), (1, CO_START, CO_COUNT)],
+                [OPTIONAL_BLOCKS[k] for k in opt_keys],
+            )
+        except AirobotModbusError as err:
+            raise UpdateFailed(f"Airobot read failed: {err}") from err
+        return self._with_preheater(
+            {**parse(ir, hr, co), **parse_optional(dict(zip(opt_keys, opt)))}
+        )

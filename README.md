@@ -40,7 +40,7 @@ Local, cloud-free Home Assistant integration for **Airobot heat-recovery ventila
   - Older VB2 controller: *MENU → SYSTEM → MODBUS*, set the IP address, press *Set Ip*, then turn Modbus ON.
 - The unit connected to your LAN by Ethernet.
 
-> ⚠️ **The unit accepts only one Modbus TCP client at a time.** A second client can connect, but the unit drops it on its first request. Stop any other Modbus client (Node-RED, the core `modbus` integration, scripts) before you add this integration. The integration opens a connection for each poll (every 30 s) and closes it straight away.
+> ⚠️ **The unit accepts only one Modbus TCP client at a time.** Up to firmware 548 a second client can connect, but the unit drops it on its first request. From firmware 549 a new connection takes over the existing one, so two clients keep cutting each other off. Stop any other Modbus client (Node-RED, the core `modbus` integration, scripts) before you add this integration. The integration opens a connection for each poll (every 30 s) and closes it straight away.
 
 ## Installation
 
@@ -58,6 +58,8 @@ Copy `custom_components/airobot_vent` to `<config>/custom_components/` and resta
 *Settings → Devices & services → Add integration → Airobot Ventilation*, then enter the unit's IP address (port `502` and unit ID `1` are the defaults), the model from the identification plate and the heat exchanger type (HRV or ERV).
 
 The unit is read every 30 seconds. To change that, open *Configure* on the integration and set *Update interval* (10–300 s). Controls are sent straight away whatever the interval.
+
+From firmware 549 the unit accepts narrower targets in AUTO mode: CO₂ 600–1200 ppm, humidity 45–80 %, VOC 200–400 and PM2.5 25–100 µg/m³. The integration reads the firmware version and sets the limits to match; older firmware keeps the wider ranges.
 
 Heat-recovery efficiency reads 0 % while the summer bypass is open.
 

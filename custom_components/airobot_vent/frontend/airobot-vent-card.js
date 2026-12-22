@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.6.4";
+const CARD_VERSION = "0.6.5";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -152,6 +152,7 @@ class AirobotVentCard extends HTMLElement {
 <style>
   :host { --ac-radius: var(--ha-card-border-radius, 16px); }
   ha-card { overflow: hidden; padding: 0; }
+  ha-card { container-type: inline-size; }
   .wrap { color: var(--primary-text-color); padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 16px; font-family: var(--ha-font-family-body, inherit); }
   .head { display: flex; align-items: center; gap: 10px; }
   .head .ttl { font-size: 1.25rem; font-weight: 600; letter-spacing: .2px; flex: 1; color: var(--primary-text-color); }
@@ -242,8 +243,9 @@ class AirobotVentCard extends HTMLElement {
   .filter .grow { flex: 1; } .filter b { display: block; } .filter small { color: var(--secondary-text-color); }
   .mini { padding: 8px 14px; border-radius: 10px; font-weight: 600; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  @media (max-width: 620px) {
-    /* the schematic is scaled down on phones: bigger text needs a bigger badge */
+  /* the card's own width, not the window's: a sections column can be narrow on a wide screen */
+  @container (max-width: 620px) {
+    /* the schematic is scaled down in a narrow card: bigger text needs a bigger badge */
     .effc { r: 68px; } .eff { font-size: 40px; }
     .effl { font-size: 18px; transform: translateY(24px); }
     .stage { padding: 22px 0; }
@@ -329,6 +331,11 @@ class AirobotVentCard extends HTMLElement {
     img.setAttribute("href", href);
   }
 
+  /* slider limits come from the number entity: they depend on the unit's firmware */
+  _syncRange(el, key) {
+    const a = this._st(key)?.attributes || {};
+    if (Number.isFinite(a.min) && Number.isFinite(a.max)) { el.min = a.min; el.max = a.max; }
+  }
   _paintRange(el) { const p = ((el.value - el.min) / (el.max - el.min)) * 100; el.style.setProperty("--p", `${p}%`); }
 
   _svg() {
@@ -500,8 +507,8 @@ class AirobotVentCard extends HTMLElement {
     $("boost").querySelector("b").textContent = t("boost"); $("fire").querySelector("b").textContent = t("fireplace");
     $("boost").querySelector("small").textContent = bo ? "ON" : "OFF"; $("fire").querySelector("small").textContent = fo ? "ON" : "OFF";
     $("tgtttl").textContent = t("targets"); $("rhl").textContent = t("rh"); $("co2l").textContent = t("co2");
-    if (this._dragging !== "rh" && trh !== null) { $("rh").value = trh; $("rho").textContent = `${Math.round(trh)} %`; this._paintRange($("rh")); }
-    if (this._dragging !== "co2" && tco2 !== null) { $("co2").value = tco2; $("co2o").textContent = `${Math.round(tco2)}`; this._paintRange($("co2")); }
+    if (this._dragging !== "rh" && trh !== null) { this._syncRange($("rh"), "target_rh"); $("rh").value = trh; $("rho").textContent = `${Math.round(trh)} %`; this._paintRange($("rh")); }
+    if (this._dragging !== "co2" && tco2 !== null) { this._syncRange($("co2"), "target_co2"); $("co2").value = tco2; $("co2o").textContent = `${Math.round(tco2)}`; this._paintRange($("co2")); }
 
     // filter
     const rem = this._num("filter_remaining"); const due = this._on("filter_alert") || (rem !== null && rem <= 0);

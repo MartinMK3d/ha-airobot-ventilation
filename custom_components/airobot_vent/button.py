@@ -36,4 +36,4 @@ class AirobotRestartButton(AirobotEntity, ButtonEntity):
         super().__init__(coordinator, "restart")
 
     async def async_press(self) -> None:
-        await self.coordinator.async_write_coil(4006, True)
+        await self.coordinator.async_write_coil(4006, True, retry=False)

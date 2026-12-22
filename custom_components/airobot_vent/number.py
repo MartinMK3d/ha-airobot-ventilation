@@ -7,7 +7,7 @@ from homeassistant.components.number import NumberEntity, NumberEntityDescriptio
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import UNIT_PPM, UNIT_UG_M3
+from .const import FW_NARROW_TARGETS, UNIT_PPM, UNIT_UG_M3
 from .entity import AirobotEntity
 
 PARALLEL_UPDATES = 1  # one Modbus connection: send writes one at a time
@@ -18,6 +18,7 @@ class AirobotNumberDescription(NumberEntityDescription):
     register: int
     scale: float = 1.0  # raw = value * scale
     requires: str | None = None  # optional register block the unit must have
+    range_549: tuple[float, float] | None = None  # (min, max) from firmware 549 on
 
 
 N = AirobotNumberDescription
@@ -26,13 +27,17 @@ NUMBERS = (
     N(key="manual_fan_level", register=2005, native_min_value=0, native_max_value=10, native_step=1,
       mode=NumberMode.SLIDER, icon="mdi:fan"),
     N(key="target_humidity", register=2003, scale=10, native_min_value=5, native_max_value=95, native_step=1,
-      native_unit_of_measurement=PERCENTAGE, mode=NumberMode.SLIDER, icon="mdi:water-percent"),
+      native_unit_of_measurement=PERCENTAGE, mode=NumberMode.SLIDER, icon="mdi:water-percent",
+      range_549=(45, 80)),
     N(key="target_co2", register=2004, native_min_value=450, native_max_value=2000, native_step=50,
-      native_unit_of_measurement=UNIT_PPM, mode=NumberMode.SLIDER, icon="mdi:molecule-co2"),
+      native_unit_of_measurement=UNIT_PPM, mode=NumberMode.SLIDER, icon="mdi:molecule-co2",
+      range_549=(600, 1200)),
     N(key="target_voc", register=2034, native_min_value=150, native_max_value=500, native_step=10,
-      mode=NumberMode.SLIDER, icon="mdi:chemical-weapon", requires="voc_target"),
+      mode=NumberMode.SLIDER, icon="mdi:chemical-weapon", requires="voc_target",
+      range_549=(200, 400)),
     N(key="target_pm25", register=2064, native_min_value=10, native_max_value=500, native_step=5,
-      native_unit_of_measurement=UNIT_UG_M3, mode=NumberMode.SLIDER, icon="mdi:blur", requires="pm_target"),
+      native_unit_of_measurement=UNIT_UG_M3, mode=NumberMode.SLIDER, icon="mdi:blur", requires="pm_target",
+      range_549=(25, 100)),
     N(key="auto_min_fan_level", register=2025, native_min_value=1, native_max_value=10, native_step=1,
       mode=NumberMode.BOX, icon="mdi:fan-chevron-down", entity_category=CFG),
     N(key="auto_max_fan_level", register=2023, native_min_value=1, native_max_value=10, native_step=1,
@@ -63,6 +68,22 @@ class AirobotNumber(AirobotEntity, NumberEntity):
     def __init__(self, coordinator, description: AirobotNumberDescription) -> None:
         super().__init__(coordinator, description.key)
         self.entity_description = description
+
+    def _limits(self) -> tuple[float, float]:
+        """Range for the firmware the unit runs now; it can update by itself."""
+        d = self.entity_description
+        firmware = (self.coordinator.data or {}).get("firmware") or 0
+        if d.range_549 is not None and firmware >= FW_NARROW_TARGETS:
+            return d.range_549
+        return d.native_min_value, d.native_max_value
+
+    @property
+    def native_min_value(self) -> float:
+        return self._limits()[0]
+
+    @property
+    def native_max_value(self) -> float:
+        return self._limits()[1]
 
     @property
     def native_value(self):

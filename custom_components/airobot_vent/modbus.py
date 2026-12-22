@@ -1,7 +1,9 @@
 """Minimal asyncio Modbus TCP client for Airobot (no external deps).
 
 The Airobot controller accepts only ONE Modbus TCP client at a time, so we
-open a connection per poll, do all reads in it and close it again.
+open a connection per poll, do all reads in it and close it again. Up to
+firmware 548 the unit drops a second client on its first request; from 549 a
+new connection takes over the existing one.
 """
 from __future__ import annotations
 
@@ -10,6 +12,12 @@ import struct
 
 # Pause between requests in one session; the datasheet asks for 100-500 ms.
 REQUEST_GAP = 0.1
+
+# Pauses before each retry after a lost connection. Kept short on purpose:
+# from firmware 549 every new connection pushes another client out.
+READ_RETRY_DELAYS = (0.5, 2.0)
+WRITE_RETRY_DELAYS = (0.5,)
+NO_RETRY: tuple[float, ...] = ()
 
 
 class AirobotModbusError(Exception):
@@ -48,7 +56,22 @@ class AirobotModbusClient:
             raise AirobotModbusException(fc, body[1])
         return body
 
-    async def _session(self, ops, optional_from: int | None = None):
+    async def _session(self, ops, optional_from: int | None = None, delays: tuple[float, ...] = NO_RETRY):
+        """Run ops in one TCP session; on a lost connection run them all again.
+
+        A Modbus exception is the unit's answer, so it is never retried. The
+        lock is free during the pauses, so a poll does not hold up a control.
+        """
+        for delay in delays:
+            try:
+                return await self._session_once(ops, optional_from)
+            except AirobotModbusException:
+                raise
+            except AirobotModbusError:
+                await asyncio.sleep(delay)
+        return await self._session_once(ops, optional_from)
+
+    async def _session_once(self, ops, optional_from: int | None = None):
         """Run a list of (fc, body) ops in one TCP session; return bodies.
 
         Ops from index ``optional_from`` on may fail with a Modbus exception:
@@ -107,6 +130,7 @@ class AirobotModbusClient:
         bodies = await self._session(
             [(fc, struct.pack(">HH", start, count)) for fc, start, count in blocks],
             optional_from=len(required),
+            delays=READ_RETRY_DELAYS,
         )
         return [self._decode(fc, count, b) for (fc, _s, count), b in zip(blocks, bodies)]
 
@@ -118,7 +142,11 @@ class AirobotModbusClient:
         return self._regs(body, count)
 
     async def write_register(self, address: int, value: int) -> None:
-        await self._session([(6, struct.pack(">HH", address, value & 0xFFFF))])
+        await self._session([(6, struct.pack(">HH", address, value & 0xFFFF))], delays=WRITE_RETRY_DELAYS)
 
-    async def write_coil(self, address: int, on: bool) -> None:
-        await self._session([(5, struct.pack(">HH", address, 0xFF00 if on else 0x0000))])
+    async def write_coil(self, address: int, on: bool, retry: bool = True) -> None:
+        """Set a coil. Use retry=False where doing it twice matters (restart)."""
+        await self._session(
+            [(5, struct.pack(">HH", address, 0xFF00 if on else 0x0000))],
+            delays=WRITE_RETRY_DELAYS if retry else NO_RETRY,
+        )
