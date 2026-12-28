@@ -44,10 +44,12 @@ Local, cloud-free Home Assistant integration for **Airobot heat-recovery ventila
 
 ## Installation
 
-### HACS (custom repository)
+### HACS
 
-1. HACS / Marketplace → ⋮ → **Custom repositories** → add `https://github.com/MartinMK3d/ha-airobot-ventilation`, category **Integration**.
-2. Install **Airobot Ventilation** and restart Home Assistant.
+1. Open HACS / Marketplace and search for **Airobot Ventilation**.
+2. Install it and restart Home Assistant.
+
+If the search does not find it, add it as a custom repository first: ⋮ → **Custom repositories** → `https://github.com/MartinMK3d/ha-airobot-ventilation`, category **Integration**.
 
 ### Manual
 
