@@ -49,11 +49,15 @@ class AirobotModbusClient:
         await writer.drain()
         hdr = await asyncio.wait_for(reader.readexactly(7), self.timeout)
         tid, _pid, length, _unit = struct.unpack(">HHHB", hdr)
+        if length < 3:
+            raise AirobotModbusError(f"reply too short ({length} bytes)")
         body = await asyncio.wait_for(reader.readexactly(length - 1), self.timeout)
         if tid != self._tid:
             raise AirobotModbusError(f"transaction id mismatch {tid} != {self._tid}")
         if body[0] & 0x80:
             raise AirobotModbusException(fc, body[1])
+        if body[0] != fc:
+            raise AirobotModbusError(f"reply to fc {body[0]}, expected {fc}")
         return body
 
     async def _session(self, ops, optional_from: int | None = None, delays: tuple[float, ...] = NO_RETRY):
@@ -107,11 +111,15 @@ class AirobotModbusClient:
 
     @staticmethod
     def _regs(body: bytes, count: int) -> list[int]:
+        if len(body) < 2 + 2 * count:
+            raise AirobotModbusError(f"reply too short for {count} registers")
         return list(struct.unpack(f">{count}H", body[2 : 2 + 2 * count]))
 
     @staticmethod
     def _bits(body: bytes, count: int) -> list[int]:
         data = body[2:]
+        if len(data) < (count + 7) // 8:
+            raise AirobotModbusError(f"reply too short for {count} coils")
         return [(data[i // 8] >> (i % 8)) & 1 for i in range(count)]
 
     def _decode(self, fc: int, count: int, body: bytes | None):

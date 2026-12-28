@@ -40,8 +40,8 @@ def _connection_schema(host: str | None, port: int, unit_id: int) -> dict:
     host_key = vol.Required(CONF_HOST, default=host) if host else vol.Required(CONF_HOST)
     return {
         host_key: str,
-        vol.Optional(CONF_PORT, default=port): int,
-        vol.Optional(CONF_UNIT_ID, default=unit_id): int,
+        vol.Optional(CONF_PORT, default=port): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+        vol.Optional(CONF_UNIT_ID, default=unit_id): vol.All(vol.Coerce(int), vol.Range(min=0, max=255)),
     }
 
 
@@ -75,6 +75,12 @@ def normalize_host(raw: str, port: int) -> tuple[str, int]:
     return host, port
 
 
+def _check_address(host: str, port: int) -> None:
+    """Raise ValueError for an empty host or a port written as host:99999."""
+    if not host or not 1 <= port <= 65535:
+        raise ValueError
+
+
 async def _test_connection(host: str, port: int, unit_id: int) -> int:
     """Read the firmware version; raises AirobotModbusError when unreachable."""
     (fw,) = await AirobotModbusClient(host, port, unit_id).read_input(1000, 1)
@@ -97,8 +103,7 @@ class AirobotConfigFlow(ConfigFlow, domain=DOMAIN):
             user_input = {**user_input, CONF_HOST: host, CONF_PORT: port}
             placeholders["address"] = f"{host}:{port}"
             try:
-                if not host:
-                    raise ValueError
+                _check_address(host, port)
                 fw = await _test_connection(host, port, user_input[CONF_UNIT_ID])
             except ValueError:
                 errors[CONF_HOST] = "invalid_host"
@@ -134,8 +139,7 @@ class AirobotConfigFlow(ConfigFlow, domain=DOMAIN):
             host, port = normalize_host(user_input[CONF_HOST], user_input[CONF_PORT])
             placeholders["address"] = f"{host}:{port}"
             try:
-                if not host:
-                    raise ValueError
+                _check_address(host, port)
                 fw = await _test_connection(host, port, user_input[CONF_UNIT_ID])
             except ValueError:
                 errors[CONF_HOST] = "invalid_host"
