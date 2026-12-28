@@ -1,5 +1,5 @@
 /* Airobot ventilation card – schematic + controls. */
-const CARD_VERSION = "0.6.5";
+const CARD_VERSION = "0.6.6";
 
 const DEFAULTS = (p) => ({
   outside_temp: `sensor.${p}_outside_temperature`,
@@ -86,6 +86,10 @@ function tempColor(t) {
   }
   return `rgb(${stops[stops.length - 1][1]})`;
 }
+
+/* Config values, entity states and attributes must go through this before they are put into innerHTML. */
+const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 
 class AirobotVentCard extends HTMLElement {
   setConfig(config) {
@@ -463,7 +467,7 @@ class AirobotVentCard extends HTMLElement {
     const mode = this._st("mode")?.state;
     const chips = [];
     if (!running) chips.push(`<span class="chip bad"><ha-icon icon="mdi:power-off"></ha-icon>${t("off")}</span>`);
-    if (mode) chips.push(`<span class="chip accent"><ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode)}</span>`);
+    if (mode) chips.push(`<span class="chip accent"><ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${esc(t(mode))}</span>`);
     if (this._on("boost")) chips.push(`<span class="chip" style="color:#8b5cf6"><ha-icon icon="mdi:rocket-launch"></ha-icon>${t("boost")}</span>`);
     if (this._on("fireplace")) chips.push(`<span class="chip" style="color:#f97316"><ha-icon icon="mdi:fireplace"></ha-icon>${t("fireplace")}</span>`);
     if (this._on("filter_alert")) chips.push(`<span class="chip warn"><ha-icon icon="mdi:air-filter"></ha-icon>${t("filter")}</span>`);
@@ -483,8 +487,8 @@ class AirobotVentCard extends HTMLElement {
     const cs = this._config.entities.cost_sensor && this._hass.states[this._config.entities.cost_sensor];
     if (pw) {
       const pv = parseFloat(pw.state);
-      const cost = cs && !isNaN(parseFloat(cs.state)) ? `${this._fmt(parseFloat(cs.state), 2)} ${cs.attributes.unit_of_measurement === "EUR" ? "€" : (cs.attributes.unit_of_measurement || "")} ${t("month")}` : null;
-      kp.push(["power_sensor", "mdi:flash", t("power"), `${isNaN(pv) ? "–" : this._fmt(pv, 0)}<small>${pw.attributes.unit_of_measurement || ""}</small>`, isNaN(pv) ? 0 : pv, "#a855f7", cost]);
+      const cost = cs && !isNaN(parseFloat(cs.state)) ? `${this._fmt(parseFloat(cs.state), 2)} ${cs.attributes.unit_of_measurement === "EUR" ? "€" : esc(cs.attributes.unit_of_measurement)} ${t("month")}` : null;
+      kp.push(["power_sensor", "mdi:flash", t("power"), `${isNaN(pv) ? "–" : this._fmt(pv, 0)}<small>${esc(pw.attributes.unit_of_measurement)}</small>`, isNaN(pv) ? 0 : pv, "#a855f7", cost]);
     }
     else kp.push(["supply_level", "mdi:fan", t("level"), `${sl}<small>/ 10</small>`, sl * 10, "var(--primary-color)"]);
     const kh = kp.map(([e, i, k, v, p, c, sub]) => `<div class="kpi" data-e="${e}"><div class="k"><ha-icon icon="${i}"></ha-icon>${k}</div><div class="v">${v}</div>${sub ? `<div class="ks">${sub}</div>` : `<div class="bar"><i style="width:${Math.max(0, Math.min(100, p))}%;background:${c}"></i></div>`}</div>`).join("");
@@ -670,7 +674,7 @@ Object.assign(AirobotVentCard.prototype, {
     $("orb").classList.toggle("off", !running);
     $("orb").style.setProperty("--glow", running ? (0.25 + (cur || 0) * 0.075).toFixed(2) : 0);
     $("osub").textContent = !running ? t("off") : mode === "auto" ? t("auto") : t("manual");
-    $("mchip").innerHTML = `<ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode || "auto")} · ${t("level_word")} ${sl ?? "–"}`
+    $("mchip").innerHTML = `<ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${esc(t(mode || "auto"))} · ${t("level_word")} ${sl ?? "–"}`
       + (this._on("preheater") ? ` · <span style="color:#f97316">${t("preheat")}</span>` : "");
     const pr = this._presets();
     {
@@ -698,7 +702,7 @@ Object.assign(AirobotVentCard.prototype, {
     $("p2").innerHTML = `${t("filter")} · <b class="${due ? "b" : ""}">${t(due ? "filter_due_short" : "filter_ok_short")}</b>`;
     const pw = this._config.entities.power_sensor && this._hass.states[this._config.entities.power_sensor];
     const pv = pw ? parseFloat(pw.state) : NaN;
-    $("p3").innerHTML = pw ? `${t("power")} <b>${isNaN(pv) ? "–" : Math.round(pv)} ${pw.attributes.unit_of_measurement || ""}</b>` : `${t("fan_in")} <b>${Math.round(this._num("supply_rpm") ?? 0)} rpm</b>`;
+    $("p3").innerHTML = pw ? `${t("power")} <b>${isNaN(pv) ? "–" : Math.round(pv)} ${esc(pw.attributes.unit_of_measurement)}</b>` : `${t("fan_in")} <b>${Math.round(this._num("supply_rpm") ?? 0)} rpm</b>`;
     const bo = this._on("boost"), fo = this._on("fireplace");
     $("aBoost").classList.toggle("on", bo); $("aBoost").querySelector("span").textContent = t("boost");
     $("aFire").classList.toggle("on", fo); $("aFire").querySelector("span").textContent = t("fireplace");
@@ -758,7 +762,7 @@ Object.assign(AirobotVentCard.prototype, {
   }
 </style>
 <ha-card><div class="wrap">
-  <div class="top"><div class="brand" id="brand"></div><div class="wx" id="wx"></div></div>
+  <div class="top"><div class="brand" id="brand"><b></b></div><div class="wx" id="wx"></div></div>
   <div class="main">
     <div class="left">
       <div class="clock" id="clock"></div>
@@ -845,7 +849,7 @@ Object.assign(AirobotVentCard.prototype, {
     const ar = this._config.aspect || "16/9";
     this._root.host.toggleAttribute("noaspect", ar === "auto"); this._root.host.toggleAttribute("fill", ar === "fill");
     if (ar !== "auto") this._root.querySelector(".wrap").style.setProperty("--ar", ar.replace(":", "/"));
-    $("brand").innerHTML = `<b>${this._config.title || t("home")}</b>`;
+    $("brand").querySelector("b").textContent = this._config.title || t("home");
     $("clock").textContent = this._time();
     const ds = new Date().toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });
     $("date").textContent = ds.charAt(0).toUpperCase() + ds.slice(1);
@@ -876,7 +880,7 @@ Object.assign(AirobotVentCard.prototype, {
     const mode = this._st("mode")?.state, sl = this._num("supply_level");
     const eff = this._num("efficiency");
     const bo = this._on("boost"), fo = this._on("fireplace");
-    $("chips").innerHTML = `<span class="pill"><ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${t(mode || "auto")} ${sl ?? "–"}</span>`
+    $("chips").innerHTML = `<span class="pill"><ha-icon icon="${mode === "auto" ? "mdi:fan-auto" : "mdi:tune-variant"}"></ha-icon>${esc(t(mode || "auto"))} ${sl ?? "–"}</span>`
       + (this._on("preheater") ? `<span class="pill" style="color:#f97316"><ha-icon icon="mdi:heating-coil"></ha-icon>${t("preheat")}</span>` : "")
       + (bo ? `<span class="pill"><ha-icon icon="mdi:rocket-launch"></ha-icon>${t("boost")}</span>` : "") + (fo ? `<span class="pill"><ha-icon icon="mdi:fireplace"></ha-icon>${t("fireplace")}</span>` : "");
     $("bBoost").classList.toggle("on", bo); $("bBoost").querySelector("span").textContent = t("boost");
