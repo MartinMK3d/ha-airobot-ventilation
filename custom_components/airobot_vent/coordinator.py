@@ -7,7 +7,7 @@ import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -163,13 +163,16 @@ class AirobotCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._ph_hold_until = 0.0
 
     async def async_probe(self) -> None:
-        """Find out once which optional register blocks this unit has."""
+        """Find out once which optional register blocks this unit has.
+
+        A block the unit does not have is a normal answer. Without any answer
+        setup must be retried: the entities are only created during setup.
+        """
         keys = list(OPTIONAL_BLOCKS)
         try:
             results = await self.client.read([], [OPTIONAL_BLOCKS[k] for k in keys])
         except AirobotModbusError as err:
-            _LOGGER.warning("Airobot: probing optional registers failed: %s", err)
-            return
+            raise ConfigEntryNotReady(f"Airobot probe failed: {err}") from err
         self.probe_raw = dict(zip(keys, results))
         self.capabilities = {k: _block_ok(k, v) for k, v in self.probe_raw.items()}
         _LOGGER.info("Airobot optional registers: %s (raw %s)", self.capabilities, self.probe_raw)
